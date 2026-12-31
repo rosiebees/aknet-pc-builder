@@ -1,0 +1,36 @@
+# AKNET PC builder (prototype)
+
+A live PC builder for [aknet.com.bd](https://aknet.com.bd). Shoppers pick parts and the builder checks they fit together while a 3D model of the PC assembles.
+
+**Status:** prototype. It runs as a single page with a snapshot of the store's catalogue, taken on 31 December 2026. It is **not** installed on the store yet and makes no calls to the store.
+
+## What's here
+
+| Path | What it is |
+|---|---|
+| `index.html` | The whole builder in one file. Open it in a browser. 3D uses Three.js r128 from cdnjs. |
+| `data/builder_data.json` | The catalogue the builder uses: 4,874 products across 14 part types, with compatibility fields. |
+| `data-tools/scrape.py` | Reads the public category listings on aknet.com.bd (names, prices, stock). |
+| `data-tools/specs.py` | Reads the public spec tables on product pages. |
+| `data-tools/gen.py` | Turns the listings and specs into `data/builder_data.json`. |
+| `data-tools/inputs/` | Inputs for `gen.py`: listings, specs, maker-checked GPU lengths and case limits, GPU reference power figures with sources. |
+
+To rebuild the data, run these from `data-tools/`: `python3 scrape.py`, then `python3 specs.py`, then `python3 gen.py`. After that, paste the new JSON into the `const DATA=` line of `index.html`.
+
+## Features
+
+- **Compatibility checks:** CPU socket, memory type (DDR3/4/5), board size vs case, GPU length vs case, CPU generation on LGA1151/LGA1200, RAM sticks vs slots, cooler socket, PSU wattage.
+- **Search:** typo-tolerant search in every part row.
+- **Out-of-stock items:** shown last, with a wishlist option.
+- **Suggestions:** per-use suggestions and upgrade tips. All optional, nothing forced.
+- **Guides:** budget and power target sliders, plus a cooling check.
+- **Wishlist:** works for any part. "Save build" stores Your build 1, 2… in the wishlist.
+- **3D view:** four case sizes drawn to scale, realistic and blueprint views, RGB lighting only on RGB parts, and parts you can rearrange.
+
+## Security notes (read before installing on the store)
+
+- **No secrets here.** This repo holds no passwords, API keys, database names or server details. Keep it that way: never commit `config.php`, `admin/config.php`, `.env` files or database dumps.
+- **Customer data stays out.** The only data is the public catalogue. No customer or order data is included.
+- **Wishlist and saved builds:** in the prototype they're kept in the visitor's own browser (localStorage). On aknet.com.bd, saving a part also uses OpenCart's own `account/wishlist/add` route with the shopper's session.
+- **"Add to cart" is a placeholder.** It changes nothing. Any real cart integration must use OpenCart's own cart route with server-side price and stock checks. Never trust prices sent from the browser.
+- **Plan for going live:** build and test everything on a password-protected staging copy first, with customer data removed and email and payments disabled. Get explicit approval before anything touches the live store.

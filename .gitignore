@@ -1,0 +1,9 @@
+# Never commit store secrets or data dumps
+config.php
+admin/config.php
+.env
+*.sql
+*.sql.gz
+__pycache__/
+*.log
+.DS_Store

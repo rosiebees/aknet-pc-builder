@@ -1,0 +1,15 @@
+chip	board_power_w	mem_gbps	bus_bits	source_url
+Radeon RX 6500 XT	113	18	64	https://www.amd.com/en/products/graphics/desktops/radeon/6000-series/amd-radeon-rx-6500-xt.html
+Radeon RX 580 (8GB)	185	8	256	https://techpowerup.com/gpudb/2938/radeon-rx-580
+GeForce GT 1030 (GDDR5)			64	https://www.nvidia.com/en-us/geforce/graphics-cards/gt-1030/specifications/
+GeForce GT 240	69	3.4	128	https://techpowerup.com/gpu-specs/details.c619
+GeForce GT 610	29	1.8	64	https://techpowerup.com/gpudb/821/geforce-gt-610
+Radeon R7 350	55	4.5	128	https://techpowerup.com/gpu-specs/radeon-r7-350.c3135
+Radeon RX 550 (4GB)	50	7	128	https://techpowerup.com/gpudb/2947/radeon-rx-550
+GeForce RTX 3060 (12GB)	170		192	https://www.nvidia.com/en-us/geforce/graphics-cards/30-series/rtx-3060-3060ti/
+Intel Arc A310	75	15.5	64	https://www.intel.com/content/www/us/en/products/sku/227958/intel-arc-a310-graphics/specifications.html
+Radeon RX 9070	220	20	256	https://www.amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9070.html
+Radeon RX 9070 GRE	220	18	192	https://www.amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9070-gre.html
+Radeon RX 9070 XT	304	20	256	https://www.amd.com/en/products/graphics/desktops/radeon/9000-series/amd-radeon-rx-9070xt.html
+Intel Arc A380	75	15.5	96	https://www.intel.com/content/www/us/en/products/sku/227959/intel-arc-a380-graphics/specifications.html
+Radeon RX 7700 XT	245	18	192	https://www.amd.com/en/products/graphics/desktops/radeon/7000-series/amd-radeon-rx-7700-xt.html
