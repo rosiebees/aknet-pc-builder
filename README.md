@@ -49,3 +49,12 @@ To rebuild the data, run these from `data-tools/`: `python3 scrape.py`, then `py
 `tools/pcb_feedcheck.php` is a command-line check that runs on the server, outside the web folder.
 
 **Status:** installed and tested on the password-protected staging copy only (31 Dec 2026). 42 of 42 random products matched the live site's prices and stock.
+
+## Builder page on the store (OpenCart add-on)
+
+- **`opencart/catalog/controller/extension/pcbuilder/page.php`** together with **`catalog/view/theme/default/template/extension/pcbuilder/page.twig`** make the store page `index.php?route=extension/pcbuilder/page`. The page uses the theme's own header, footer and breadcrumb, and reads nothing from the database.
+- **`opencart/catalog/view/javascript/pcbuilder/index.html`** is the builder (the same file as `index.html` at the root). The page loads it in a frame, so the builder and the theme can't break each other's styles.
+- **Live data:** on an aknet.com.bd address, the builder calls the feed once on load. The feed updates prices and stock, marks products the store no longer lists, and adds new products as "Details coming soon". Those can go on the wishlist, but can't be added as core parts until their specs are checked.
+- **Fallback:** if the feed can't be reached, the builder keeps its built-in data.
+
+**Status:** installed on staging only (31 Dec 2026). File checksums were verified on the server, and the page renders with no PHP errors. A browser click-through is waiting on the staging DNS record.
