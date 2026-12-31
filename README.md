@@ -34,3 +34,18 @@ To rebuild the data, run these from `data-tools/`: `python3 scrape.py`, then `py
 - **Wishlist and saved builds:** in the prototype they're kept in the visitor's own browser (localStorage). On aknet.com.bd, saving a part also uses OpenCart's own `account/wishlist/add` route with the shopper's session.
 - **"Add to cart" is a placeholder.** It changes nothing. Any real cart integration must use OpenCart's own cart route with server-side price and stock checks. Never trust prices sent from the browser.
 - **Plan for going live:** build and test everything on a password-protected staging copy first, with customer data removed and email and payments disabled. Get explicit approval before anything touches the live store.
+
+## Live stock feed (OpenCart add-on)
+
+`opencart/catalog/controller/extension/pcbuilder/feed.php` is a read-only OpenCart 3 controller:
+`index.php?route=extension/pcbuilder/feed&cat=gpu` (or `cat=all`). It returns `[product_id, name, price, state, stock_label]` for the builder's 14 part categories:
+
+- **State values:** 0 means in stock, 1 means not in stock, 2 means no price.
+- **What it reads:** only public catalogue fields, using the store's own price, special-offer and tax rules.
+- **What it never does:** it never writes to the database, and it never touches customers, orders or settings.
+- **Input:** the only input is `cat`, which must be on a whitelist.
+- **Caching:** results are cached for 5 minutes in the store's cache folder.
+
+`tools/pcb_feedcheck.php` is a command-line check that runs on the server, outside the web folder.
+
+**Status:** installed and tested on the password-protected staging copy only (31 Dec 2026). 42 of 42 random products matched the live site's prices and stock.
