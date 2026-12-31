@@ -58,3 +58,13 @@ To rebuild the data, run these from `data-tools/`: `python3 scrape.py`, then `py
 - **Fallback:** if the feed can't be reached, the builder keeps its built-in data.
 
 **Status:** installed on staging only (31 Dec 2026). File checksums were verified on the server, and the page renders with no PHP errors. A browser click-through is waiting on the staging DNS record.
+
+## Add to cart
+
+On an aknet.com.bd address, **"Add to cart"** puts each in-stock part into the customer's own cart. It uses OpenCart's normal `checkout/cart/add`, the same as the store's own buttons. Nothing is bought, and prices come from the store, never from the browser.
+
+- **Skipped parts:** parts that are out of stock, not yet spec-checked, or need a product option are skipped, and the reason is shown.
+- **Next step for the customer:** "Go to cart" opens the store's cart.
+- **Elsewhere:** in the prototype preview, the button only shows a message.
+
+**Status:** on staging only, where payments are disabled. Tested with mocked store responses.

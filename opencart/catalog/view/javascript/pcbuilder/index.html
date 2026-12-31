@@ -275,6 +275,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
     <div class="boxfoot"><button id="pwrundo">Undo that part</button><button id="pwrraise">Raise my target</button><button class="pri" id="pwrkeep">Keep it</button></div>
   </div>
 </div>
+<div class="dlg" id="cartdlg" role="dialog" aria-modal="true" aria-labelledby="carth">
+  <div class="box" style="grid-template-rows:auto minmax(0,1fr) auto">
+    <div><h3 id="carth">Adding your parts to the cart</h3><div class="sub" id="cartsub"></div></div>
+    <div id="cartlist" style="overflow:auto;padding:0 20px 12px;font-size:15px"></div>
+    <div class="boxfoot"><button id="cartclose">Keep building</button><button class="pri" id="cartgo" disabled>Go to cart</button></div>
+  </div>
+</div>
 <div class="dlg" id="missdlg" role="dialog" aria-modal="true" aria-labelledby="missh">
   <div class="box" style="grid-template-rows:auto auto auto">
     <div><h3 id="missh">You've missed a required part</h3><div class="sub" id="misstext" style="font-size:16px;color:var(--ink)"></div></div>
@@ -658,7 +665,7 @@ document.addEventListener('click',e=>{
 });
 $('pickclose').onclick=closePick;
 $('picker').addEventListener('click',e=>{if(e.target.id==='picker')closePick()});
-addEventListener('keydown',e=>{if(e.key==='Escape'){if($('picker').classList.contains('on'))closePick();$('pwrdlg').classList.remove('on');$('missdlg').classList.remove('on');$('wdlg').classList.remove('on')}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if($('picker').classList.contains('on'))closePick();$('pwrdlg').classList.remove('on');$('missdlg').classList.remove('on');$('wdlg').classList.remove('on');$('cartdlg').classList.remove('on')}});
 $('pwrkeep').onclick=()=>$('pwrdlg').classList.remove('on');
 $('pwrraise').onclick=()=>{S.target=Math.min(1000,Math.ceil(drawW()/25)*25);$('pwrdlg').classList.remove('on');render()};
 $('pwrundo').onclick=()=>{if(undoState){if(undoState.prev)S.sel[undoState.cat]=undoState.prev;else delete S.sel[undoState.cat]}$('pwrdlg').classList.remove('on');render()};
@@ -681,7 +688,35 @@ $('clear').onclick=()=>{if(!Object.keys(S.sel).length){toast('Nothing to remove 
   const was={sel:{...S.sel},dis:[...S.dis]};S.sel={};S.dis=[];render();save();
   toast('All parts removed. <button id="undoclear">Undo</button>',6000);
   const u=$('undoclear');if(u)u.onclick=()=>{S.sel=was.sel;S.dis=was.dis;render();save();toast('Your parts are back.')}};
-const checkout=()=>{$('footmsg').textContent='Prototype: in the live store this adds every part to the cart in one click.'};
+// Adds the build to the customer's own cart with the store's normal add-to-cart (checkout/cart/add).
+// Nothing is bought here: prices are set by the store, and the customer checks out (or not) as usual.
+const onStore=()=>/(^|\.)aknet\.com\.bd$/.test(location.hostname);
+let cartBusy=false;
+async function checkout(){
+  if(!onStore()){$('footmsg').textContent='Prototype: in the live store this adds every part to the cart in one click.';return}
+  if(cartBusy)return;cartBusy=true;
+  const parts=CATS.filter(c=>S.sel[c.id]).map(c=>byId[S.sel[c.id]]);
+  const ok=[],skip=[];
+  const list=$('cartlist'),go=$('cartgo');go.disabled=true;$('carth').textContent='Adding your parts to the cart';
+  $('cartsub').textContent=`Adding ${parts.length} part${parts.length===1?'':'s'}…`;list.innerHTML='';$('cartdlg').classList.add('on');
+  const line=(p,msg,good)=>{const d=document.createElement('div');d.style.padding='6px 0';d.textContent=(good?'✓ ':'– ')+p.name+(msg?': '+msg:'');if(!good)d.style.color='var(--mute)';list.appendChild(d)};
+  for(const p of parts){
+    if(!p.pid){skip.push(p);line(p,'not a store product',false);continue}
+    if(p.st){skip.push(p);line(p,ST_LABEL[p.st].toLowerCase(),false);continue}
+    try{
+      const r=await fetch('/index.php?route=checkout/cart/add',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:'product_id='+encodeURIComponent(p.pid)+'&quantity=1'});
+      const j=await r.json();
+      if(j&&j.success){ok.push(p);line(p,'',true)}
+      else if(j&&(j.redirect||(j.error&&j.error.option))){skip.push(p);line(p,'needs an option chosen on its product page',false)}
+      else{skip.push(p);line(p,'the store couldn\'t add it',false)}
+    }catch(e){skip.push(p);line(p,'connection problem, please try again',false)}
+  }
+  $('carth').textContent=ok.length?'Added to your cart':'Nothing was added';
+  $('cartsub').textContent=ok.length?`${ok.length} part${ok.length===1?' is':'s are'} in your cart.${skip.length?` ${skip.length} couldn't be added (listed below).`:''} Prices are confirmed in the cart.`:'None of these parts could be added. You can still save the build to your wishlist.';
+  go.disabled=!ok.length;cartBusy=false;
+}
+$('cartclose').onclick=()=>$('cartdlg').classList.remove('on');
+$('cartgo').onclick=()=>{(window.top||window).location.href='/index.php?route=checkout/cart'};
 $('cart').onclick=()=>{const miss=CATS.filter(x=>x.req&&!S.sel[x.id]);if(!miss.length){checkout();return}
   $('misstext').textContent='Still needed: '+miss.map(x=>x.name).join(', ')+'.';$('missadd').dataset.cat=miss[0].id;$('missdlg').classList.add('on');$('missadd').focus()};
 $('missgo').onclick=()=>{$('missdlg').classList.remove('on');checkout()};
