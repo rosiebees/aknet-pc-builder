@@ -328,7 +328,7 @@ const P=[];
 function addRows(cat,pre,f){const rows=DATA[cat];const pr=rows.filter(r=>r[3]===0&&r[2]>0).map(r=>r[2]).sort((a,b)=>a-b),q=x=>pr[Math.floor(x*(pr.length-1))]||0;
  rows.forEach(r=>{const [pid,name,price,st]=r;P.push(Object.assign({id:pre+pid,pid,cat,name,price,st:price>0?st:2,tier:price<=q(.25)?1:price<=q(.6)?2:price<=q(.85)?3:4},f(r)))})}
 const KINDN={low:'Low-profile air cooler',tower:'Single-tower air cooler',dual:'Dual-tower air cooler'};
-addRows('cpu','c',([,,,,sock,cores,w,ig,perf,boost])=>({sock,cores,w:w||null,igpu:ig,perf,spec:[cores?cores+' cores':'',sock,boost?'up to '+boost+' GHz':'',ig?'built-in graphics':'needs a graphics card'].filter(Boolean).join(' · ')}));
+addRows('cpu','c',([,,,,sock,cores,w,ig,perf,boost])=>({sock,cores,w:w||null,igpu:ig,perf,boost:boost||0,spec:[cores?cores+' cores':'',sock,boost?'up to '+boost+' GHz':'',ig?'built-in graphics':'needs a graphics card'].filter(Boolean).join(' · ')}));
 addRows('cooler','k',([,,,,kind,rad,cap,socks,rgb])=>({kind,rad,cap:cap||null,socks,rgb,w:kind==='aio'?8:4,spec:[kind==='aio'?(rad?rad+'mm ':'')+'liquid cooler (AIO)':KINDN[kind],cap?'rated for '+cap+'W':'heat rating not published',socks.length?'fits '+socks.filter(s=>!/^LGA115[05]$/.test(s)).slice(0,5).join(', '):''].filter(Boolean).join(' · ')}));
 addRows('board','b',([,,,,sock,ram,ff,dimms,rgb])=>({sock,ram,ff,dimms,rgb,w:ff==='EATX'?45:ff==='ATX'?35:25,spec:`${sock} · ${ram||'memory type not listed'} · ${dimms} memory slots`}));
 addRows('ram','r',([,,,,ram,gb,sticks,mts,rgb])=>({ram,gb,sticks,mts,rgb,spec:[`${gb}GB ${ram}`,mts?mts+' MHz':'',sticks>1?`${sticks} sticks · dual-channel`:'single stick'].filter(Boolean).join(' · ')}));
@@ -446,8 +446,13 @@ function nudge(cat){
   if(!S.tips)return null;
   const cur=get(cat);if(!cur)return null;
   const cpu=get('cpu'),g=get('gpu'),p=get('psu'),d=drawW();
-  const pick=(n,why)=>{if(!n||fitsReason(n)||n.st)return null;if(S.dis.includes(cat+':'+cur.id))return null;return {n,why,diff:n.price-cur.price}};
+  const pick=(n,why)=>{if(!n||fitsReason(n)||n.st)return undefined;if(S.dis.includes(cat+':'+cur.id))return null;return {n,why,diff:n.price-cur.price}};
+  if(S.dis.includes(cat+':'+cur.id))return null;
   const av=(c,f)=>P.filter(x=>x.cat===c&&!x.st&&x.price>0&&f(x)&&!fitsReason(x)).sort((a,b)=>a.price-b.price)[0];
+  let r=fix(cat,cur,cpu,g,p,d,pick,av);if(r)return r;
+  return upgrade(cat,cur,pick);
+}
+function fix(cat,cur,cpu,g,p,d,pick,av){
   if(cat==='ram'&&cur.sticks===1)return pick(av('ram',x=>x.ram===cur.ram&&x.sticks===2&&x.gb>=Math.max(16,cur.gb)),`Two sticks run in dual-channel, which is noticeably faster than one${cpu&&cpu.igpu&&!g?', especially with built-in graphics like yours':''}.`);
   if(cat==='storage'&&cur.kind==='hdd')return pick(av('storage',x=>x.kind==='nvme'&&x.gb>=Math.min(cur.gb,1000)),'Windows boots and games load several times faster from an NVMe SSD than from a hard drive.');
   if(cat==='storage'&&cur.kind==='sata')return pick(av('storage',x=>x.kind==='nvme'&&x.gb>=cur.gb),'An NVMe drive plugs straight into the motherboard and is much faster than SATA.');
@@ -456,6 +461,49 @@ function nudge(cat){
   if(cat==='psu'&&(!cur.cert||cur.cert==='Standard')&&g)return pick(av('psu',x=>x.cert&&x.cert!=='Standard'&&x.rating>=cur.rating),'A certified power supply wastes less power as heat and protects your graphics card better.');
   if(cat==='cpu'&&g&&g.perf-cur.perf>30)return pick(av('cpu',x=>x.sock===cur.sock&&x.perf>cur.perf),`Your ${g.name} is much stronger than this CPU, so the CPU may hold it back in games. This one fits the same motherboard.`);
   return null;
+}
+
+// Upgrade suggestion for the main parts only: one part that is clearly better on paper (specs, not price),
+// a little more expensive (+2,000 to +10,000 taka; smaller steps for parts under 10,000), fits the build and is in stock.
+const UPG_CATS=['cpu','gpu','ram','storage','psu','cooler','case'];
+const CERT_RANK={Bronze:1,Silver:2,Gold:3,Platinum:4,Titanium:5};
+const SKIND={hdd:1,sata:2,nvme:3},SKNAME={hdd:'hard drive',sata:'SATA SSD',nvme:'NVMe SSD'};
+const gbTxt=g=>g>=1000?(g/1000)+'TB':g+'GB';
+const coolRank=k=>k.kind==='aio'?((k.rad||0)>=360?4:(k.rad||0)>=240?3:1):k.kind==='dual'?2:k.kind==='tower'?1:0;
+const gpuChip=n=>{const m=String(n).toUpperCase().replace(/\s+/g,' ').match(/\b(RTX|GTX|GT|RX|ARC [AB])\s?(\d{3,4})\s?(TI SUPER|TI|SUPER|XTX|XT|GRE)?\b/);return m?m.slice(1).filter(Boolean).join(' '):''};
+const coolName=k=>k.kind==='aio'?`${k.rad?k.rad+'mm ':''}liquid cooler`:k.kind==='dual'?'dual-tower air cooler':k.kind==='tower'?'tower air cooler':'low-profile cooler';
+const UPG={
+  cpu:(n,c)=>{if(!n.cores||!c.cores)return null;
+    if(n.cores>c.cores&&(n.boost||0)>=(c.boost||0)-0.3)return {s:n.cores*10+(n.boost||0),why:`${n.cores} cores instead of ${c.cores}${n.boost?`, up to ${n.boost} GHz`:''}: handles multitasking, streaming and heavier software better.`};
+    if(n.cores===c.cores&&n.boost&&c.boost&&n.boost>=c.boost+0.3)return {s:n.cores*10+n.boost,why:`Same ${n.cores} cores with a higher boost clock: up to ${n.boost} GHz instead of ${c.boost} GHz.`};return null},
+  gpu:(n,c)=>{if(!(n.gbps&&n.bus&&c.gbps&&c.bus&&n.vram&&c.vram))return null;const a=gpuBW(n),b=gpuBW(c);const ch=gpuChip(n.name);
+    if(ch&&ch===gpuChip(c.name)&&n.vram===c.vram)return null;
+    const moreV=n.vram>c.vram&&a>=b,moreB=a>=b*1.15&&n.vram>=c.vram;if(!moreV&&!moreB)return null;
+    const bits=[];if(n.vram>c.vram)bits.push(`${n.vram}GB video memory instead of ${c.vram}GB`);if(a>=b*1.15)bits.push(`${a} GB/s memory bandwidth instead of ${b} GB/s`);
+    return {s:a+n.vram*20,why:`${bits.join(' and ')}${ch?` (${ch})`:''}. More of both usually means smoother games and faster renders.`}},
+  ram:(n,c)=>{if(n.ram!==c.ram||n.sticks<c.sticks)return null;
+    if(n.gb>c.gb)return {s:n.gb*100+n.mts/100,why:`${n.gb}GB instead of ${c.gb}GB, so more apps, tabs and games stay open without slowing down.`};
+    if(n.gb===c.gb&&n.mts>=c.mts+400)return {s:n.gb*100+n.mts/100,why:`Same ${n.gb}GB but faster: ${n.mts} MT/s instead of ${c.mts} MT/s.`};return null},
+  storage:(n,c)=>{const a=SKIND[n.kind]||0,b=SKIND[c.kind]||0;
+    if(a>b&&n.gb>=Math.min(c.gb,500))return {s:a*1e5+n.gb,why:`A ${gbTxt(n.gb)} ${SKNAME[n.kind]} starts Windows and loads games much faster than a ${SKNAME[c.kind]}.`};
+    if(a===b&&n.gb>=c.gb*2)return {s:a*1e5+n.gb,why:`Double the space or more: ${gbTxt(n.gb)} instead of ${gbTxt(c.gb)}.`};return null},
+  psu:(n,c)=>{const a=CERT_RANK[n.cert]||0,b=CERT_RANK[c.cert]||0;if(n.rating<c.rating)return null;
+    if(a>b)return {s:a*1e4+n.rating,why:`${n.cert} certified${n.rating>c.rating?` and ${n.rating}W`:''}: wastes less power as heat and runs cooler and quieter${b?` than ${c.cert}`:''}.`};
+    if(a===b&&n.rating>=c.rating+100)return {s:a*1e4+n.rating,why:`${n.rating}W instead of ${c.rating}W, leaving room for a stronger graphics card later.`};return null},
+  cooler:(n,c)=>{const cpu=get('cpu');if(!cpu||(cpu.w||0)<95)return null;if(n.cap&&c.cap&&n.cap>=c.cap+30)return {s:n.cap,why:`Rated for ${n.cap}W of heat instead of ${c.cap}W, so your CPU stays cooler and quieter under load.`};
+    if(coolRank(n)>=coolRank(c)+0.1&&n.kind!=='low')return {s:coolRank(n)*1000+(n.cap||0),why:`A ${coolName(n)} usually keeps the CPU cooler and quieter under heavy load than a ${coolName(c)}.`};return null},
+  case:(n,c)=>n.type===c.type&&(n.fans||0)>(c.fans||0)?{s:(n.fans||0)*100+(n.maxGpu||0)/100,why:`Comes with ${n.fans} fan${n.fans>1?'s':''} already fitted${c.fans?` instead of ${c.fans}`:''}, for better airflow with nothing extra to buy.`}:null,
+};
+function upgrade(cat,cur,pick){
+  const f=UPG[cat];if(!f||!cur.price||cur.st)return null;
+  const lo=cur.price<10000?Math.max(500,Math.round(cur.price*0.2)):2000;
+  const hi=cur.price<10000?Math.min(10000,Math.max(3000,Math.round(cur.price*1.5))):10000;
+  let best=null;
+  for(const x of P){if(x.cat!==cat||x.st||!x.price||x.nospec)continue;const d=x.price-cur.price;if(d<lo||d>hi||fitsReason(x))continue;
+    const r=f(x,cur);if(r&&(!best||r.s>best.s||(r.s===best.s&&x.price<best.n.price)))best={n:x,s:r.s,why:r.why}}
+  if(!best)return null;
+  const tot=Object.values(S.sel).reduce((a,id)=>a+(byId[id]?byId[id].price:0),0)-cur.price+best.n.price;
+  return pick(best.n,best.why+(tot>S.budget?` This would put your build ${tk(tot-S.budget)} over your budget.`:'')+' Explore it?');
 }
 
 // Simple, exact maths from official specs (theoretical maximums)
