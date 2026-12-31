@@ -68,3 +68,30 @@ On an aknet.com.bd address, **"Add to cart"** puts each in-stock part into the c
 - **Elsewhere:** in the prototype preview, the button only shows a message.
 
 **Status:** on staging only, where payments are disabled. Tested with mocked store responses.
+
+## Saved builds on customer accounts (step 5)
+
+`catalog/controller/extension/pcbuilder/builds.php` needs one table (run on the store's own database):
+
+```sql
+CREATE TABLE IF NOT EXISTS `oc_pcb_build` (
+  `build_id` int(11) NOT NULL AUTO_INCREMENT,
+  `customer_id` int(11) NOT NULL,
+  `name` varchar(64) NOT NULL,
+  `parts` text NOT NULL,
+  `date_added` datetime NOT NULL,
+  PRIMARY KEY (`build_id`),
+  KEY `customer_id` (`customer_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+```
+
+- Stores only customer_id, build name, product IDs and date. Max 20 builds per customer.
+- Signed-in customers only; every query is limited to their own customer_id.
+- Writes need POST + `X-Requested-With: XMLHttpRequest` + same-site Origin (blocks CSRF).
+- Not signed in returns 403 with `"login":true` (not 401, which can trigger browser password boxes).
+- Guests keep builds in their browser; on sign-in they move to the account.
+
+## Floating button
+
+`catalog/controller/extension/pcbuilder/button.php` plus one event row:
+`INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('pcbuilder_button','catalog/view/common/footer/after','extension/pcbuilder/button',1,0);`

@@ -328,7 +328,7 @@ const P=[];
 function addRows(cat,pre,f){const rows=DATA[cat];const pr=rows.filter(r=>r[3]===0&&r[2]>0).map(r=>r[2]).sort((a,b)=>a-b),q=x=>pr[Math.floor(x*(pr.length-1))]||0;
  rows.forEach(r=>{const [pid,name,price,st]=r;P.push(Object.assign({id:pre+pid,pid,cat,name,price,st:price>0?st:2,tier:price<=q(.25)?1:price<=q(.6)?2:price<=q(.85)?3:4},f(r)))})}
 const KINDN={low:'Low-profile air cooler',tower:'Single-tower air cooler',dual:'Dual-tower air cooler'};
-addRows('cpu','c',([,,,,sock,cores,w,ig,perf,boost])=>({sock,cores,w:w||null,igpu:ig,perf,spec:[cores?cores+' cores':'',sock,boost?'up to '+boost+' GHz':'',ig?'built-in graphics':'needs a graphics card'].filter(Boolean).join(' · ')}));
+addRows('cpu','c',([,,,,sock,cores,w,ig,perf,boost])=>({sock,cores,w:w||null,igpu:ig,perf,boost:boost||0,spec:[cores?cores+' cores':'',sock,boost?'up to '+boost+' GHz':'',ig?'built-in graphics':'needs a graphics card'].filter(Boolean).join(' · ')}));
 addRows('cooler','k',([,,,,kind,rad,cap,socks,rgb])=>({kind,rad,cap:cap||null,socks,rgb,w:kind==='aio'?8:4,spec:[kind==='aio'?(rad?rad+'mm ':'')+'liquid cooler (AIO)':KINDN[kind],cap?'rated for '+cap+'W':'heat rating not published',socks.length?'fits '+socks.filter(s=>!/^LGA115[05]$/.test(s)).slice(0,5).join(', '):''].filter(Boolean).join(' · ')}));
 addRows('board','b',([,,,,sock,ram,ff,dimms,rgb])=>({sock,ram,ff,dimms,rgb,w:ff==='EATX'?45:ff==='ATX'?35:25,spec:`${sock} · ${ram||'memory type not listed'} · ${dimms} memory slots`}));
 addRows('ram','r',([,,,,ram,gb,sticks,mts,rgb])=>({ram,gb,sticks,mts,rgb,spec:[`${gb}GB ${ram}`,mts?mts+' MHz':'',sticks>1?`${sticks} sticks · dual-channel`:'single stick'].filter(Boolean).join(' · ')}));
@@ -446,8 +446,13 @@ function nudge(cat){
   if(!S.tips)return null;
   const cur=get(cat);if(!cur)return null;
   const cpu=get('cpu'),g=get('gpu'),p=get('psu'),d=drawW();
-  const pick=(n,why)=>{if(!n||fitsReason(n)||n.st)return null;if(S.dis.includes(cat+':'+cur.id))return null;return {n,why,diff:n.price-cur.price}};
+  const pick=(n,why)=>{if(!n||fitsReason(n)||n.st)return undefined;if(S.dis.includes(cat+':'+cur.id))return null;return {n,why,diff:n.price-cur.price}};
+  if(S.dis.includes(cat+':'+cur.id))return null;
   const av=(c,f)=>P.filter(x=>x.cat===c&&!x.st&&x.price>0&&f(x)&&!fitsReason(x)).sort((a,b)=>a.price-b.price)[0];
+  let r=fix(cat,cur,cpu,g,p,d,pick,av);if(r)return r;
+  return upgrade(cat,cur,pick);
+}
+function fix(cat,cur,cpu,g,p,d,pick,av){
   if(cat==='ram'&&cur.sticks===1)return pick(av('ram',x=>x.ram===cur.ram&&x.sticks===2&&x.gb>=Math.max(16,cur.gb)),`Two sticks run in dual-channel, which is noticeably faster than one${cpu&&cpu.igpu&&!g?', especially with built-in graphics like yours':''}.`);
   if(cat==='storage'&&cur.kind==='hdd')return pick(av('storage',x=>x.kind==='nvme'&&x.gb>=Math.min(cur.gb,1000)),'Windows boots and games load several times faster from an NVMe SSD than from a hard drive.');
   if(cat==='storage'&&cur.kind==='sata')return pick(av('storage',x=>x.kind==='nvme'&&x.gb>=cur.gb),'An NVMe drive plugs straight into the motherboard and is much faster than SATA.');
@@ -456,6 +461,49 @@ function nudge(cat){
   if(cat==='psu'&&(!cur.cert||cur.cert==='Standard')&&g)return pick(av('psu',x=>x.cert&&x.cert!=='Standard'&&x.rating>=cur.rating),'A certified power supply wastes less power as heat and protects your graphics card better.');
   if(cat==='cpu'&&g&&g.perf-cur.perf>30)return pick(av('cpu',x=>x.sock===cur.sock&&x.perf>cur.perf),`Your ${g.name} is much stronger than this CPU, so the CPU may hold it back in games. This one fits the same motherboard.`);
   return null;
+}
+
+// Upgrade suggestion for the main parts only: one part that is clearly better on paper (specs, not price),
+// a little more expensive (+2,000 to +10,000 taka; smaller steps for parts under 10,000), fits the build and is in stock.
+const UPG_CATS=['cpu','gpu','ram','storage','psu','cooler','case'];
+const CERT_RANK={Bronze:1,Silver:2,Gold:3,Platinum:4,Titanium:5};
+const SKIND={hdd:1,sata:2,nvme:3},SKNAME={hdd:'hard drive',sata:'SATA SSD',nvme:'NVMe SSD'};
+const gbTxt=g=>g>=1000?(g/1000)+'TB':g+'GB';
+const coolRank=k=>k.kind==='aio'?((k.rad||0)>=360?4:(k.rad||0)>=240?3:1):k.kind==='dual'?2:k.kind==='tower'?1:0;
+const gpuChip=n=>{const m=String(n).toUpperCase().replace(/\s+/g,' ').match(/\b(RTX|GTX|GT|RX|ARC [AB])\s?(\d{3,4})\s?(TI SUPER|TI|SUPER|XTX|XT|GRE)?\b/);return m?m.slice(1).filter(Boolean).join(' '):''};
+const coolName=k=>k.kind==='aio'?`${k.rad?k.rad+'mm ':''}liquid cooler`:k.kind==='dual'?'dual-tower air cooler':k.kind==='tower'?'tower air cooler':'low-profile cooler';
+const UPG={
+  cpu:(n,c)=>{if(!n.cores||!c.cores)return null;
+    if(n.cores>c.cores&&(n.boost||0)>=(c.boost||0)-0.3)return {s:n.cores*10+(n.boost||0),why:`${n.cores} cores instead of ${c.cores}${n.boost?`, up to ${n.boost} GHz`:''}: handles multitasking, streaming and heavier software better.`};
+    if(n.cores===c.cores&&n.boost&&c.boost&&n.boost>=c.boost+0.3)return {s:n.cores*10+n.boost,why:`Same ${n.cores} cores with a higher boost clock: up to ${n.boost} GHz instead of ${c.boost} GHz.`};return null},
+  gpu:(n,c)=>{if(!(n.gbps&&n.bus&&c.gbps&&c.bus&&n.vram&&c.vram))return null;const a=gpuBW(n),b=gpuBW(c);const ch=gpuChip(n.name);
+    if(ch&&ch===gpuChip(c.name)&&n.vram===c.vram)return null;
+    const moreV=n.vram>c.vram&&a>=b,moreB=a>=b*1.15&&n.vram>=c.vram;if(!moreV&&!moreB)return null;
+    const bits=[];if(n.vram>c.vram)bits.push(`${n.vram}GB video memory instead of ${c.vram}GB`);if(a>=b*1.15)bits.push(`${a} GB/s memory bandwidth instead of ${b} GB/s`);
+    return {s:a+n.vram*20,why:`${bits.join(' and ')}${ch?` (${ch})`:''}. More of both usually means smoother games and faster renders.`}},
+  ram:(n,c)=>{if(n.ram!==c.ram||n.sticks<c.sticks)return null;
+    if(n.gb>c.gb)return {s:n.gb*100+n.mts/100,why:`${n.gb}GB instead of ${c.gb}GB, so more apps, tabs and games stay open without slowing down.`};
+    if(n.gb===c.gb&&n.mts>=c.mts+400)return {s:n.gb*100+n.mts/100,why:`Same ${n.gb}GB but faster: ${n.mts} MT/s instead of ${c.mts} MT/s.`};return null},
+  storage:(n,c)=>{const a=SKIND[n.kind]||0,b=SKIND[c.kind]||0;
+    if(a>b&&n.gb>=Math.min(c.gb,500))return {s:a*1e5+n.gb,why:`A ${gbTxt(n.gb)} ${SKNAME[n.kind]} starts Windows and loads games much faster than a ${SKNAME[c.kind]}.`};
+    if(a===b&&n.gb>=c.gb*2)return {s:a*1e5+n.gb,why:`Double the space or more: ${gbTxt(n.gb)} instead of ${gbTxt(c.gb)}.`};return null},
+  psu:(n,c)=>{const a=CERT_RANK[n.cert]||0,b=CERT_RANK[c.cert]||0;if(n.rating<c.rating)return null;
+    if(a>b)return {s:a*1e4+n.rating,why:`${n.cert} certified${n.rating>c.rating?` and ${n.rating}W`:''}: wastes less power as heat and runs cooler and quieter${b?` than ${c.cert}`:''}.`};
+    if(a===b&&n.rating>=c.rating+100)return {s:a*1e4+n.rating,why:`${n.rating}W instead of ${c.rating}W, leaving room for a stronger graphics card later.`};return null},
+  cooler:(n,c)=>{const cpu=get('cpu');if(!cpu||(cpu.w||0)<95)return null;if(n.cap&&c.cap&&n.cap>=c.cap+30)return {s:n.cap,why:`Rated for ${n.cap}W of heat instead of ${c.cap}W, so your CPU stays cooler and quieter under load.`};
+    if(coolRank(n)>=coolRank(c)+0.1&&n.kind!=='low')return {s:coolRank(n)*1000+(n.cap||0),why:`A ${coolName(n)} usually keeps the CPU cooler and quieter under heavy load than a ${coolName(c)}.`};return null},
+  case:(n,c)=>n.type===c.type&&(n.fans||0)>(c.fans||0)?{s:(n.fans||0)*100+(n.maxGpu||0)/100,why:`Comes with ${n.fans} fan${n.fans>1?'s':''} already fitted${c.fans?` instead of ${c.fans}`:''}, for better airflow with nothing extra to buy.`}:null,
+};
+function upgrade(cat,cur,pick){
+  const f=UPG[cat];if(!f||!cur.price||cur.st)return null;
+  const lo=cur.price<10000?Math.max(500,Math.round(cur.price*0.2)):2000;
+  const hi=cur.price<10000?Math.min(10000,Math.max(3000,Math.round(cur.price*1.5))):10000;
+  let best=null;
+  for(const x of P){if(x.cat!==cat||x.st||!x.price||x.nospec)continue;const d=x.price-cur.price;if(d<lo||d>hi||fitsReason(x))continue;
+    const r=f(x,cur);if(r&&(!best||r.s>best.s||(r.s===best.s&&x.price<best.n.price)))best={n:x,s:r.s,why:r.why}}
+  if(!best)return null;
+  const tot=Object.values(S.sel).reduce((a,id)=>a+(byId[id]?byId[id].price:0),0)-cur.price+best.n.price;
+  return pick(best.n,best.why+(tot>S.budget?` This would put your build ${tk(tot-S.budget)} over your budget.`:'')+' Explore it?');
 }
 
 // Simple, exact maths from official specs (theoretical maximums)
@@ -525,16 +573,34 @@ function wishAdd(id){if(S.wish.includes(id))return false;S.wish.push(id);saveWis
 function wishDel(id){S.wish=S.wish.filter(x=>x!==id);saveWish();
  if(LIVE&&byId[id].pid)fetch('/index.php?route=account/wishlist&remove='+byId[id].pid,{credentials:'same-origin'}).catch(()=>{})}
 const wishBtn=(p,big)=>{const on=S.wish.includes(p.id);return `<button class="wbtn" data-wish="${p.id}"${big?' data-big="1"':''} aria-pressed="${on}" title="${on?'Remove from':'Save to'} your wishlist">${big?(on?'In your wishlist':'Add to wishlist'):(on?'♥ Saved':'♡ Wishlist')}</button>`};
-// Saved builds ("Your build 1, 2, …"). Kept in this browser for the prototype; on the live site they'll be saved
-// to the customer's account through a small store endpoint (still to be installed), so they survive signing out.
-const BKEY='aknet-pcb-builds';
+// Saved builds ("Your build 1, 2, …"). Signed-in AKNET customers keep them on their account
+// (extension/pcbuilder/builds); guests and the prototype keep them in this browser.
+const BKEY='aknet-pcb-builds',BURL='/index.php?route=extension/pcbuilder/builds';
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 S.builds=(()=>{try{return JSON.parse(localStorage.getItem(BKEY)||'[]').map(b=>Object.assign(b,{sel:Object.fromEntries(Object.entries(b.sel).filter(([,id])=>byId[id]))}))}catch(e){return []}})();
-function saveBuilds(){try{localStorage.setItem(BKEY,JSON.stringify(S.builds))}catch(e){}wishCount()}
+function saveBuilds(){try{const loc=S.builds.filter(b=>!b.sid);if(loc.length)localStorage.setItem(BKEY,JSON.stringify(loc));else localStorage.removeItem(BKEY)}catch(e){}wishCount()}
+const toParts=sel=>Object.fromEntries(Object.entries(sel).filter(([,id])=>byId[id]&&byId[id].pid).map(([c,id])=>[c,byId[id].pid]));
+const fromParts=parts=>Object.fromEntries(Object.entries(parts||{}).map(([c,pid])=>[c,(FEED_PRE[c]||'')+pid]).filter(([c,id])=>byId[id]&&byId[id].cat===c));
+function acctPost(action,body){return fetch(BURL+'/'+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:new URLSearchParams(body)})
+ .then(r=>r.json().catch(()=>({})).then(j=>({ok:r.ok,status:r.status,j})))}
+const fromServer=b=>({sid:b.id,name:b.name,sel:fromParts(b.parts),at:Date.parse(b.at)||Date.now()});
+// On the store: if the customer is signed in, show their account's builds and move any builds made in this
+// browser before signing in onto the account (kept locally if the account refuses one, e.g. the 20-build limit).
+async function loadAcct(){
+ if(!LIVE)return;
+ let j=null;try{const r=await fetch(BURL,{credentials:'same-origin',cache:'no-store'});j=r.ok?await r.json():null}catch(e){}
+ if(!j||!j.logged){S.acct=false;return}
+ S.acct=true;const list=(j.builds||[]).map(fromServer),keep=[];
+ for(const b of S.builds.filter(b=>!b.sid)){const parts=toParts(b.sel);if(!Object.keys(parts).length)continue;
+  const r=await acctPost('save',{name:b.name,parts:JSON.stringify(parts)}).catch(()=>null);
+  if(r&&r.ok&&r.j.build){if(!list.some(x=>x.sid===r.j.build.id))list.push(fromServer(r.j.build))}else keep.push(b)}
+ S.builds=list.concat(keep);saveBuilds();if($('wdlg').classList.contains('on'))wishDraw();
+}
 function wishCount(){const c=document.getElementById('wcount');if(c)c.textContent=S.wish.length+S.builds.length}
 const selKey=sel=>Object.keys(sel).sort().map(k=>k+':'+sel[k]).join('|');
 function wishDraw(){const L=S.wish.map(id=>byId[id]);
  const B=S.builds.map((b,i)=>{const ids=Object.values(b.sel),tot=ids.reduce((a,id)=>a+byId[id].price,0),oos=ids.filter(id=>byId[id].st).length,d=new Date(b.at);
-  return `<div class="witem"><div><div class="pname">${b.name}</div><div class="pspec">${ids.length} part${ids.length===1?'':'s'} · <b>${tk(tot)}</b> at today's prices · saved ${d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</div>${oos?`<div class="oosn">${oos} part${oos>1?'s are':' is'} out of stock right now.</div>`:''}</div><div class="bset">${selKey(b.sel)===selKey(S.sel)?'<span class="intag">On screen now</span>':`<button class="pri" data-bload="${i}">Open build</button>`}<button data-bdel="${i}">Remove</button></div></div>`}).join('');
+  return `<div class="witem"><div><div class="pname">${esc(b.name)}</div><div class="pspec">${ids.length} part${ids.length===1?'':'s'} · <b>${tk(tot)}</b> at today's prices · saved ${d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</div>${oos?`<div class="oosn">${oos} part${oos>1?'s are':' is'} out of stock right now.</div>`:''}</div><div class="bset">${selKey(b.sel)===selKey(S.sel)?'<span class="intag">On screen now</span>':`<button class="pri" data-bload="${i}">Open build</button>`}<button data-bdel="${i}">Remove</button></div></div>`}).join('');
  const n=L.length+S.builds.length;
  $('wsub').textContent=n?'Builds and parts you saved for later. Out-of-stock parts stay here until you can order them.':'Nothing saved yet. Press "Save build" to keep your whole build, or "Wishlist" next to any part.';
  $('wlist').innerHTML=(S.builds.length?'<div class="wsec">Your builds</div>'+B:'')+(L.length?'<div class="wsec">Parts</div>':'')+L.map(p=>{const why=fitsReason(p),inb=S.sel[p.cat]===p.id;return `<div class="witem"><div><div class="pname">${p.name}</div><div class="pspec">${CATS.find(c=>c.id===p.cat).name} · <b>${p.price?tk(p.price):'Price on request'}</b>${p.st?` · ${ST_LABEL[p.st]}`:' · In stock'}${p.pid?` · <a class="slink" href="${STORE_URL(p.pid)}" target="_blank" rel="noopener">View in store</a>`:''}</div>${why&&!p.st&&!inb?`<div class="why">${why}</div>`:''}</div><div class="bset">${inb?'<span class="intag">In your build</span>':!p.st&&!why?`<button class="pri" data-wadd="${p.id}">Add to build</button>`:''}<button data-wdel="${p.id}">Remove</button></div></div>`}).join('')}
@@ -657,9 +723,11 @@ document.addEventListener('click',e=>{
     const on=S.wish.includes(id),big=!!t.dataset.big;t.setAttribute('aria-pressed',on);t.textContent=big?(on?'In your wishlist':'Add to wishlist'):(on?'♥ Saved':'♡ Wishlist');t.title=(on?'Remove from':'Save to')+' your wishlist'}
   else if(t.dataset.wadd){const p=byId[t.dataset.wadd];$('wdlg').classList.remove('on');choose(p.cat,p.id)}
   else if(t.dataset.wdel){wishDel(t.dataset.wdel);wishDraw()}
-  else if(t.dataset.bdel){const b=S.builds.splice(+t.dataset.bdel,1)[0];saveBuilds();wishDraw();toast(`${b.name} removed.`)}
+  else if(t.dataset.bdel){const i=+t.dataset.bdel,b=S.builds[i];if(!b)return;
+    if(b.sid){acctPost('delete',{build_id:b.sid}).then(r=>{if(r.ok){S.builds=S.builds.filter(x=>x!==b);saveBuilds();wishDraw();toast(`${esc(b.name)} removed from your account.`)}else toast(r.j&&r.j.login?'Please sign in again to change your saved builds.':'Could not remove it just now. Please try again.')}).catch(()=>toast('Could not remove it just now. Please try again.'));return}
+    S.builds.splice(i,1);saveBuilds();wishDraw();toast(`${esc(b.name)} removed.`)}
   else if(t.dataset.bload){const b=S.builds[+t.dataset.bload];prevSel=Object.assign({},S.sel);S.sel=Object.assign({},b.sel);$('wdlg').classList.remove('on');render();Object.keys(S.sel).forEach(flyIn);
-    toast(`${b.name} is back on screen. <button data-undo="1" style="min-height:36px;margin-left:8px;background:transparent;color:#fff;border-color:#5a5e60">Undo</button>`,6000)}
+    toast(`${esc(b.name)} is back on screen. <button data-undo="1" style="min-height:36px;margin-left:8px;background:transparent;color:#fff;border-color:#5a5e60">Undo</button>`,6000)}
   else if(t.dataset.braise){S.budget=Math.min(500000,Math.ceil(Object.values(S.sel).reduce((a,x)=>a+byId[x].price,0)/5000)*5000);$('toast').classList.remove('on');render()}
   else if(t.dataset.undo){if(prevSel){S.sel=prevSel;prevSel=null;render()}$('toast').classList.remove('on')}
 });
@@ -679,8 +747,17 @@ $('wclose').onclick=()=>$('wdlg').classList.remove('on');
 $('bsave').onclick=()=>{if(!Object.keys(S.sel).length){toast('Add some parts first, then you can save the build.');return}
   const same=S.builds.find(b=>selKey(b.sel)===selKey(S.sel));if(same){toast(`This build is already saved as ${same.name}.`);return}
   const n=S.builds.reduce((m,b)=>Math.max(m,+(b.name.match(/\d+$/)||[0])[0]),0)+1,name='Your build '+n;
-  S.builds.push({name,sel:Object.assign({},S.sel),at:Date.now()});saveBuilds();
-  toast(`Saved as ${name}. Find it any time in your wishlist at the top. <button id="wopen3" style="min-height:36px;margin-left:8px;background:transparent;color:#fff;border-color:#5a5e60">Open wishlist</button>`,6000)};
+  const openBtn='<button id="wopen3" style="min-height:36px;margin-left:8px;background:transparent;color:#fff;border-color:#5a5e60">Open wishlist</button>';
+  const local=()=>{S.builds.push({name,sel:Object.assign({},S.sel),at:Date.now()});saveBuilds();
+    toast(`Saved as ${name}. Find it any time in your wishlist at the top.${LIVE?' <a href="/index.php?route=account/login" target="_top" style="color:#9fd4ff">Sign in</a> to keep builds on your AKNET account.':''} ${openBtn}`,7000)};
+  if(!S.acct){local();return}
+  const parts=toParts(S.sel);if(!Object.keys(parts).length){local();return}
+  acctPost('save',{name,parts:JSON.stringify(parts)}).then(r=>{
+    if(r.ok&&r.j.build){const b=fromServer(r.j.build);if(!S.builds.some(x=>x.sid===b.sid))S.builds.push(b);saveBuilds();
+      toast(r.j.existing?`This build is already saved on your account as ${esc(b.name)}.`:`Saved to your AKNET account as ${esc(b.name)}. ${openBtn}`,6000)}
+    else if(r.j&&r.j.login){S.acct=false;local()}
+    else toast(esc((r.j&&r.j.error)||'Could not save just now. Please try again.'))
+  }).catch(local)};
 document.addEventListener('click',e=>{if(e.target.id==='wopen3'){$('toast').classList.remove('on');wishDraw();$('wdlg').classList.add('on');$('wclose').focus()}});
 saveWish();
 $('tipsOn').addEventListener('change',e=>{S.tips=e.target.checked;render()});
@@ -724,7 +801,7 @@ $('missadd').onclick=()=>{$('missdlg').classList.remove('on');openPick($('missad
 $('copy').onclick=async()=>{const txt=CATS.filter(c=>get(c.id)).map(c=>`${c.name}: ${get(c.id).name} — ${tk(get(c.id).price)}`).join('\n')+`\nTotal: ${$('price').textContent} · about ${drawW()}W`;
   try{await navigator.clipboard.writeText(txt);$('footmsg').textContent='Parts list copied.'}catch(_){$('footmsg').textContent='Copy was blocked by the browser.'}};
 
-function save(){try{const {wish,builds,...rest}=S;localStorage.setItem('aknet-pcb',JSON.stringify(rest))}catch(_){}}
+function save(){try{const {wish,builds,acct,...rest}=S;localStorage.setItem('aknet-pcb',JSON.stringify(rest))}catch(_){}}
 
 function coolCheck(){
   const cpu=get('cpu'),k=get('cooler'),bars=$('coolbars'),v=$('coolverdict');
@@ -1023,13 +1100,13 @@ function loadFeed(){
     const t=new Date(d.updated||Date.now());
     $('srcnote').textContent=`Prices and stock are live from AKNET (checked ${t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}). Out-of-stock and coming-soon items are shown, and you can save them to your wishlist. New products show "Details coming soon" until we've checked their specs.`;
     render();
-  }).catch(()=>{});
+  }).catch(()=>{}).then(loadAcct);
 }
 function boot(d){
   const keepW=S.wish,keepB=S.builds;
   if(d&&d.sel)S=Object.assign(S,d);
   else{try{const s=JSON.parse(localStorage.getItem('aknet-pcb')||'null');if(s&&s.sel)S=Object.assign(S,s)}catch(_){}}
-  S.wish=keepW;S.builds=keepB;S.place=S.place||{};S.hide=S.hide||[];
+  S.wish=keepW;S.builds=keepB;S.acct=false;S.place=S.place||{};S.hide=S.hide||[];
   S.sel=Object.fromEntries(Object.entries(S.sel).filter(([c,id])=>byId[id]&&byId[id].cat===c));
   render();init3d();loadFeed();
 }

@@ -573,16 +573,34 @@ function wishAdd(id){if(S.wish.includes(id))return false;S.wish.push(id);saveWis
 function wishDel(id){S.wish=S.wish.filter(x=>x!==id);saveWish();
  if(LIVE&&byId[id].pid)fetch('/index.php?route=account/wishlist&remove='+byId[id].pid,{credentials:'same-origin'}).catch(()=>{})}
 const wishBtn=(p,big)=>{const on=S.wish.includes(p.id);return `<button class="wbtn" data-wish="${p.id}"${big?' data-big="1"':''} aria-pressed="${on}" title="${on?'Remove from':'Save to'} your wishlist">${big?(on?'In your wishlist':'Add to wishlist'):(on?'♥ Saved':'♡ Wishlist')}</button>`};
-// Saved builds ("Your build 1, 2, …"). Kept in this browser for the prototype; on the live site they'll be saved
-// to the customer's account through a small store endpoint (still to be installed), so they survive signing out.
-const BKEY='aknet-pcb-builds';
+// Saved builds ("Your build 1, 2, …"). Signed-in AKNET customers keep them on their account
+// (extension/pcbuilder/builds); guests and the prototype keep them in this browser.
+const BKEY='aknet-pcb-builds',BURL='/index.php?route=extension/pcbuilder/builds';
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 S.builds=(()=>{try{return JSON.parse(localStorage.getItem(BKEY)||'[]').map(b=>Object.assign(b,{sel:Object.fromEntries(Object.entries(b.sel).filter(([,id])=>byId[id]))}))}catch(e){return []}})();
-function saveBuilds(){try{localStorage.setItem(BKEY,JSON.stringify(S.builds))}catch(e){}wishCount()}
+function saveBuilds(){try{const loc=S.builds.filter(b=>!b.sid);if(loc.length)localStorage.setItem(BKEY,JSON.stringify(loc));else localStorage.removeItem(BKEY)}catch(e){}wishCount()}
+const toParts=sel=>Object.fromEntries(Object.entries(sel).filter(([,id])=>byId[id]&&byId[id].pid).map(([c,id])=>[c,byId[id].pid]));
+const fromParts=parts=>Object.fromEntries(Object.entries(parts||{}).map(([c,pid])=>[c,(FEED_PRE[c]||'')+pid]).filter(([c,id])=>byId[id]&&byId[id].cat===c));
+function acctPost(action,body){return fetch(BURL+'/'+action,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:new URLSearchParams(body)})
+ .then(r=>r.json().catch(()=>({})).then(j=>({ok:r.ok,status:r.status,j})))}
+const fromServer=b=>({sid:b.id,name:b.name,sel:fromParts(b.parts),at:Date.parse(b.at)||Date.now()});
+// On the store: if the customer is signed in, show their account's builds and move any builds made in this
+// browser before signing in onto the account (kept locally if the account refuses one, e.g. the 20-build limit).
+async function loadAcct(){
+ if(!LIVE)return;
+ let j=null;try{const r=await fetch(BURL,{credentials:'same-origin',cache:'no-store'});j=r.ok?await r.json():null}catch(e){}
+ if(!j||!j.logged){S.acct=false;return}
+ S.acct=true;const list=(j.builds||[]).map(fromServer),keep=[];
+ for(const b of S.builds.filter(b=>!b.sid)){const parts=toParts(b.sel);if(!Object.keys(parts).length)continue;
+  const r=await acctPost('save',{name:b.name,parts:JSON.stringify(parts)}).catch(()=>null);
+  if(r&&r.ok&&r.j.build){if(!list.some(x=>x.sid===r.j.build.id))list.push(fromServer(r.j.build))}else keep.push(b)}
+ S.builds=list.concat(keep);saveBuilds();if($('wdlg').classList.contains('on'))wishDraw();
+}
 function wishCount(){const c=document.getElementById('wcount');if(c)c.textContent=S.wish.length+S.builds.length}
 const selKey=sel=>Object.keys(sel).sort().map(k=>k+':'+sel[k]).join('|');
 function wishDraw(){const L=S.wish.map(id=>byId[id]);
  const B=S.builds.map((b,i)=>{const ids=Object.values(b.sel),tot=ids.reduce((a,id)=>a+byId[id].price,0),oos=ids.filter(id=>byId[id].st).length,d=new Date(b.at);
-  return `<div class="witem"><div><div class="pname">${b.name}</div><div class="pspec">${ids.length} part${ids.length===1?'':'s'} · <b>${tk(tot)}</b> at today's prices · saved ${d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</div>${oos?`<div class="oosn">${oos} part${oos>1?'s are':' is'} out of stock right now.</div>`:''}</div><div class="bset">${selKey(b.sel)===selKey(S.sel)?'<span class="intag">On screen now</span>':`<button class="pri" data-bload="${i}">Open build</button>`}<button data-bdel="${i}">Remove</button></div></div>`}).join('');
+  return `<div class="witem"><div><div class="pname">${esc(b.name)}</div><div class="pspec">${ids.length} part${ids.length===1?'':'s'} · <b>${tk(tot)}</b> at today's prices · saved ${d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</div>${oos?`<div class="oosn">${oos} part${oos>1?'s are':' is'} out of stock right now.</div>`:''}</div><div class="bset">${selKey(b.sel)===selKey(S.sel)?'<span class="intag">On screen now</span>':`<button class="pri" data-bload="${i}">Open build</button>`}<button data-bdel="${i}">Remove</button></div></div>`}).join('');
  const n=L.length+S.builds.length;
  $('wsub').textContent=n?'Builds and parts you saved for later. Out-of-stock parts stay here until you can order them.':'Nothing saved yet. Press "Save build" to keep your whole build, or "Wishlist" next to any part.';
  $('wlist').innerHTML=(S.builds.length?'<div class="wsec">Your builds</div>'+B:'')+(L.length?'<div class="wsec">Parts</div>':'')+L.map(p=>{const why=fitsReason(p),inb=S.sel[p.cat]===p.id;return `<div class="witem"><div><div class="pname">${p.name}</div><div class="pspec">${CATS.find(c=>c.id===p.cat).name} · <b>${p.price?tk(p.price):'Price on request'}</b>${p.st?` · ${ST_LABEL[p.st]}`:' · In stock'}${p.pid?` · <a class="slink" href="${STORE_URL(p.pid)}" target="_blank" rel="noopener">View in store</a>`:''}</div>${why&&!p.st&&!inb?`<div class="why">${why}</div>`:''}</div><div class="bset">${inb?'<span class="intag">In your build</span>':!p.st&&!why?`<button class="pri" data-wadd="${p.id}">Add to build</button>`:''}<button data-wdel="${p.id}">Remove</button></div></div>`}).join('')}
@@ -705,9 +723,11 @@ document.addEventListener('click',e=>{
     const on=S.wish.includes(id),big=!!t.dataset.big;t.setAttribute('aria-pressed',on);t.textContent=big?(on?'In your wishlist':'Add to wishlist'):(on?'♥ Saved':'♡ Wishlist');t.title=(on?'Remove from':'Save to')+' your wishlist'}
   else if(t.dataset.wadd){const p=byId[t.dataset.wadd];$('wdlg').classList.remove('on');choose(p.cat,p.id)}
   else if(t.dataset.wdel){wishDel(t.dataset.wdel);wishDraw()}
-  else if(t.dataset.bdel){const b=S.builds.splice(+t.dataset.bdel,1)[0];saveBuilds();wishDraw();toast(`${b.name} removed.`)}
+  else if(t.dataset.bdel){const i=+t.dataset.bdel,b=S.builds[i];if(!b)return;
+    if(b.sid){acctPost('delete',{build_id:b.sid}).then(r=>{if(r.ok){S.builds=S.builds.filter(x=>x!==b);saveBuilds();wishDraw();toast(`${esc(b.name)} removed from your account.`)}else toast(r.j&&r.j.login?'Please sign in again to change your saved builds.':'Could not remove it just now. Please try again.')}).catch(()=>toast('Could not remove it just now. Please try again.'));return}
+    S.builds.splice(i,1);saveBuilds();wishDraw();toast(`${esc(b.name)} removed.`)}
   else if(t.dataset.bload){const b=S.builds[+t.dataset.bload];prevSel=Object.assign({},S.sel);S.sel=Object.assign({},b.sel);$('wdlg').classList.remove('on');render();Object.keys(S.sel).forEach(flyIn);
-    toast(`${b.name} is back on screen. <button data-undo="1" style="min-height:36px;margin-left:8px;background:transparent;color:#fff;border-color:#5a5e60">Undo</button>`,6000)}
+    toast(`${esc(b.name)} is back on screen. <button data-undo="1" style="min-height:36px;margin-left:8px;background:transparent;color:#fff;border-color:#5a5e60">Undo</button>`,6000)}
   else if(t.dataset.braise){S.budget=Math.min(500000,Math.ceil(Object.values(S.sel).reduce((a,x)=>a+byId[x].price,0)/5000)*5000);$('toast').classList.remove('on');render()}
   else if(t.dataset.undo){if(prevSel){S.sel=prevSel;prevSel=null;render()}$('toast').classList.remove('on')}
 });
@@ -727,8 +747,17 @@ $('wclose').onclick=()=>$('wdlg').classList.remove('on');
 $('bsave').onclick=()=>{if(!Object.keys(S.sel).length){toast('Add some parts first, then you can save the build.');return}
   const same=S.builds.find(b=>selKey(b.sel)===selKey(S.sel));if(same){toast(`This build is already saved as ${same.name}.`);return}
   const n=S.builds.reduce((m,b)=>Math.max(m,+(b.name.match(/\d+$/)||[0])[0]),0)+1,name='Your build '+n;
-  S.builds.push({name,sel:Object.assign({},S.sel),at:Date.now()});saveBuilds();
-  toast(`Saved as ${name}. Find it any time in your wishlist at the top. <button id="wopen3" style="min-height:36px;margin-left:8px;background:transparent;color:#fff;border-color:#5a5e60">Open wishlist</button>`,6000)};
+  const openBtn='<button id="wopen3" style="min-height:36px;margin-left:8px;background:transparent;color:#fff;border-color:#5a5e60">Open wishlist</button>';
+  const local=()=>{S.builds.push({name,sel:Object.assign({},S.sel),at:Date.now()});saveBuilds();
+    toast(`Saved as ${name}. Find it any time in your wishlist at the top.${LIVE?' <a href="/index.php?route=account/login" target="_top" style="color:#9fd4ff">Sign in</a> to keep builds on your AKNET account.':''} ${openBtn}`,7000)};
+  if(!S.acct){local();return}
+  const parts=toParts(S.sel);if(!Object.keys(parts).length){local();return}
+  acctPost('save',{name,parts:JSON.stringify(parts)}).then(r=>{
+    if(r.ok&&r.j.build){const b=fromServer(r.j.build);if(!S.builds.some(x=>x.sid===b.sid))S.builds.push(b);saveBuilds();
+      toast(r.j.existing?`This build is already saved on your account as ${esc(b.name)}.`:`Saved to your AKNET account as ${esc(b.name)}. ${openBtn}`,6000)}
+    else if(r.j&&r.j.login){S.acct=false;local()}
+    else toast(esc((r.j&&r.j.error)||'Could not save just now. Please try again.'))
+  }).catch(local)};
 document.addEventListener('click',e=>{if(e.target.id==='wopen3'){$('toast').classList.remove('on');wishDraw();$('wdlg').classList.add('on');$('wclose').focus()}});
 saveWish();
 $('tipsOn').addEventListener('change',e=>{S.tips=e.target.checked;render()});
@@ -772,7 +801,7 @@ $('missadd').onclick=()=>{$('missdlg').classList.remove('on');openPick($('missad
 $('copy').onclick=async()=>{const txt=CATS.filter(c=>get(c.id)).map(c=>`${c.name}: ${get(c.id).name} — ${tk(get(c.id).price)}`).join('\n')+`\nTotal: ${$('price').textContent} · about ${drawW()}W`;
   try{await navigator.clipboard.writeText(txt);$('footmsg').textContent='Parts list copied.'}catch(_){$('footmsg').textContent='Copy was blocked by the browser.'}};
 
-function save(){try{const {wish,builds,...rest}=S;localStorage.setItem('aknet-pcb',JSON.stringify(rest))}catch(_){}}
+function save(){try{const {wish,builds,acct,...rest}=S;localStorage.setItem('aknet-pcb',JSON.stringify(rest))}catch(_){}}
 
 function coolCheck(){
   const cpu=get('cpu'),k=get('cooler'),bars=$('coolbars'),v=$('coolverdict');
@@ -1071,13 +1100,13 @@ function loadFeed(){
     const t=new Date(d.updated||Date.now());
     $('srcnote').textContent=`Prices and stock are live from AKNET (checked ${t.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}). Out-of-stock and coming-soon items are shown, and you can save them to your wishlist. New products show "Details coming soon" until we've checked their specs.`;
     render();
-  }).catch(()=>{});
+  }).catch(()=>{}).then(loadAcct);
 }
 function boot(d){
   const keepW=S.wish,keepB=S.builds;
   if(d&&d.sel)S=Object.assign(S,d);
   else{try{const s=JSON.parse(localStorage.getItem('aknet-pcb')||'null');if(s&&s.sel)S=Object.assign(S,s)}catch(_){}}
-  S.wish=keepW;S.builds=keepB;S.place=S.place||{};S.hide=S.hide||[];
+  S.wish=keepW;S.builds=keepB;S.acct=false;S.place=S.place||{};S.hide=S.hide||[];
   S.sel=Object.fromEntries(Object.entries(S.sel).filter(([c,id])=>byId[id]&&byId[id].cat===c));
   render();init3d();loadFeed();
 }

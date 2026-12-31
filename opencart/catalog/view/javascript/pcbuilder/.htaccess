@@ -1,0 +1,10 @@
+# AKNET PC builder folder only. Repeat visits reuse the cached builder for 7 days;
+# the builder page adds ?v=<file time> so a new upload is fetched at once.
+# SAMEORIGIN stops other websites from framing the builder.
+<IfModule mod_headers.c>
+<FilesMatch "\.html$">
+Header set Cache-Control "public, max-age=604800"
+Header set X-Frame-Options "SAMEORIGIN"
+Header set X-Content-Type-Options "nosniff"
+</FilesMatch>
+</IfModule>
