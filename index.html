@@ -568,10 +568,19 @@ function fuzzy(query,cat){const q=normS(query).split(' ').filter(Boolean);if(!q.
 const WKEY='aknet-pcb-wish',LIVE=/(^|\.)aknet\.com\.bd$/.test(location.hostname);
 S.wish=(()=>{try{return JSON.parse(localStorage.getItem(WKEY)||'[]').filter(id=>byId[id])}catch(e){return []}})();
 function saveWish(){try{localStorage.setItem(WKEY,JSON.stringify(S.wish))}catch(e){}wishCount()}
+// One wishlist with the store: the builder reads the store's wishlist (anything wished on AKNET product pages
+// shows here), adds through the store's own route, and removes through extension/pcbuilder/builds/wishremove.
+// The store's header wishlist count is updated to match.
+function storeBadge(n){if(!(n>=0))return;try{if(window.top===window)return;top.document.querySelectorAll('.wishlist-badge').forEach(b=>{b.textContent=n;b.classList.toggle('count-zero',!n)})}catch(e){}}
+function storeWishAdd(pid){return fetch('/index.php?route=account/wishlist/add',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:'product_id='+pid})
+ .then(r=>r.json()).then(j=>{const m=String(j&&j.total||'').match(/\d+/);if(m)storeBadge(+m[0]);return j}).catch(()=>null)}
 function wishAdd(id){if(S.wish.includes(id))return false;S.wish.push(id);saveWish();
- if(LIVE&&byId[id].pid)fetch('/index.php?route=account/wishlist/add',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'product_id='+byId[id].pid}).catch(()=>{});return true}
+ if(LIVE&&byId[id].pid)storeWishAdd(byId[id].pid);return true}
 function wishDel(id){S.wish=S.wish.filter(x=>x!==id);saveWish();
- if(LIVE&&byId[id].pid)fetch('/index.php?route=account/wishlist&remove='+byId[id].pid,{credentials:'same-origin'}).catch(()=>{})}
+ if(LIVE&&byId[id].pid)fetch('/index.php?route=extension/pcbuilder/builds/wishremove',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:'product_id='+byId[id].pid})
+  .then(r=>r.json()).then(j=>{if(j&&j.ok)storeBadge(j.total)}).catch(()=>{})}
+let PIDMAP=null;
+const byPid=pid=>{if(!PIDMAP){PIDMAP={};for(const p of P)if(p.pid&&!PIDMAP[p.pid])PIDMAP[p.pid]=p.id}return PIDMAP[pid]};
 const wishBtn=(p,big)=>{const on=S.wish.includes(p.id);return `<button class="wbtn" data-wish="${p.id}"${big?' data-big="1"':''} aria-pressed="${on}" title="${on?'Remove from':'Save to'} your wishlist">${big?(on?'In your wishlist':'Add to wishlist'):(on?'♥ Saved':'♡ Wishlist')}</button>`};
 // Saved builds ("Your build 1, 2, …"). Signed-in AKNET customers keep them on their account
 // (extension/pcbuilder/builds); guests and the prototype keep them in this browser.
@@ -589,7 +598,12 @@ const fromServer=b=>({sid:b.id,name:b.name,sel:fromParts(b.parts),at:Date.parse(
 async function loadAcct(){
  if(!LIVE)return;
  let j=null;try{const r=await fetch(BURL,{credentials:'same-origin',cache:'no-store'});j=r.ok?await r.json():null}catch(e){}
- if(!j||!j.logged){S.acct=false;return}
+ if(!j)return;
+ // Wishlist: show everything PC-related from the store's wishlist, and send up parts only this browser had.
+ if(Array.isArray(j.wishlist)){PIDMAP=null;const store=j.wishlist.map(byPid).filter(Boolean);
+  for(const id of S.wish)if(!store.includes(id)&&byId[id]&&byId[id].pid)storeWishAdd(byId[id].pid);
+  S.wish=[...new Set(store.concat(S.wish.filter(id=>byId[id])))];saveWish();render()}
+ if(!j.logged){S.acct=false;return}
  S.acct=true;const list=(j.builds||[]).map(fromServer),keep=[];
  for(const b of S.builds.filter(b=>!b.sid)){const parts=toParts(b.sel);if(!Object.keys(parts).length)continue;
   const r=await acctPost('save',{name:b.name,parts:JSON.stringify(parts)}).catch(()=>null);

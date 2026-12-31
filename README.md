@@ -91,6 +91,12 @@ CREATE TABLE IF NOT EXISTS `oc_pcb_build` (
 - Not signed in returns 403 with `"login":true` (not 401, which can trigger browser password boxes).
 - Guests keep builds in their browser; on sign-in they move to the account.
 
+## One wishlist with the store
+
+- The builder reads the store's own wishlist (GET builds returns `wishlist`: the signed-in customer's wishlist, or a guest's session wishlist). Anything wished on AKNET product pages shows in the builder (PC parts only).
+- Adding in the builder uses the store's own `account/wishlist/add`; removing uses `builds/wishremove` (POST, same CSRF rules; works for guests too).
+- The store header's wishlist count is updated after each change.
+
 ## Floating button
 
 `catalog/controller/extension/pcbuilder/button.php` plus one event row:

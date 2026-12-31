@@ -5,6 +5,12 @@
  * GET  index.php?route=extension/pcbuilder/builds         -> {"logged":false} or {"logged":true,"builds":[...]}
  * POST index.php?route=extension/pcbuilder/builds/save    name, parts (JSON {"cpu":123,...}) -> {"ok":true,"build":{...}}
  * POST index.php?route=extension/pcbuilder/builds/delete  build_id                           -> {"ok":true}
+ * POST index.php?route=extension/pcbuilder/builds/wishremove  product_id                     -> {"ok":true,"total":n}
+ *
+ * The GET also returns "wishlist": the product IDs in the store's own wishlist (the signed-in customer's
+ * saved wishlist, or a guest's session wishlist), so the builder shows the same list. Adding uses the store's
+ * own route (account/wishlist/add). wishremove removes one product from that same wishlist; it works for guests
+ * too because the store itself has no way to remove from a guest's wishlist.
  *
  * Security:
  *  - Signed-in customers only, and every query is limited to that customer's own customer_id.
@@ -24,11 +30,54 @@ class ControllerExtensionPcbuilderBuilds extends Controller {
 
 	public function index() {
 		if (!$this->customer->isLogged()) {
-			$this->respond(200, array('logged' => false));
+			$this->respond(200, array('logged' => false, 'wishlist' => $this->wishIds()));
 			return;
 		}
 
-		$this->respond(200, array('logged' => true, 'builds' => $this->listBuilds((int)$this->customer->getId())));
+		$this->respond(200, array('logged' => true, 'builds' => $this->listBuilds((int)$this->customer->getId()), 'wishlist' => $this->wishIds()));
+	}
+
+	public function wishremove() {
+		if (!$this->checkWrite(false)) {
+			return;
+		}
+
+		$pid = isset($this->request->post['product_id']) ? (int)$this->request->post['product_id'] : 0;
+		if ($pid <= 0) {
+			$this->respond(400, array('error' => 'Unknown product.'));
+			return;
+		}
+
+		if ($this->customer->isLogged()) {
+			$this->load->model('account/wishlist');
+			$this->model_account_wishlist->deleteWishlist($pid);
+		}
+
+		if (isset($this->session->data['wishlist']) && is_array($this->session->data['wishlist'])) {
+			$this->session->data['wishlist'] = array_values(array_filter($this->session->data['wishlist'], function ($x) use ($pid) {
+				return (int)$x !== $pid;
+			}));
+		}
+
+		$this->respond(200, array('ok' => true, 'total' => count($this->wishIds())));
+	}
+
+	// Product IDs in the store's wishlist for this visitor (whole numbers only).
+	private function wishIds() {
+		$ids = array();
+
+		if ($this->customer->isLogged()) {
+			$this->load->model('account/wishlist');
+			foreach ($this->model_account_wishlist->getWishlist() as $row) {
+				$ids[] = (int)$row['product_id'];
+			}
+		} elseif (isset($this->session->data['wishlist']) && is_array($this->session->data['wishlist'])) {
+			foreach ($this->session->data['wishlist'] as $pid) {
+				$ids[] = (int)$pid;
+			}
+		}
+
+		return array_values(array_unique(array_filter($ids)));
 	}
 
 	public function save() {
@@ -90,7 +139,7 @@ class ControllerExtensionPcbuilderBuilds extends Controller {
 		$this->respond(200, array('ok' => true));
 	}
 
-	private function checkWrite() {
+	private function checkWrite($need_login = true) {
 		if (($this->request->server['REQUEST_METHOD'] ?? '') !== 'POST') {
 			$this->respond(405, array('error' => 'Use POST.'));
 			return false;
@@ -117,7 +166,7 @@ class ControllerExtensionPcbuilderBuilds extends Controller {
 			}
 		}
 
-		if (!$this->customer->isLogged()) {
+		if ($need_login && !$this->customer->isLogged()) {
 			// 403 rather than 401: a 401 can make browsers show a password box (and the test site uses one).
 			$this->respond(403, array('error' => 'Please sign in to save builds to your account.', 'login' => true));
 			return false;
