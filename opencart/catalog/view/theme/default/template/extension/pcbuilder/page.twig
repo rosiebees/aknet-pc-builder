@@ -7,10 +7,48 @@
   </ul>
   <div class="row">{{ column_left }}
     <div id="content" class="col-sm-12">{{ content_top }}
-      <h1>{{ heading_title }}</h1>
-      <iframe id="pcb-frame" src="{{ frame_src }}" title="PC builder" style="display:block;width:100%;height:calc(100vh - 140px);min-height:680px;border:0;border-radius:12px;background:#f4f8fb"></iframe>
+      {# Kept for search engines and screen readers; the builder shows its own title. #}
+      <h1 style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">{{ heading_title }}</h1>
+      <iframe id="pcb-frame" src="{{ frame_src }}" title="PC builder" scrolling="no" style="display:block;width:100%;height:calc(100vh - 140px);min-height:680px;border:0;border-radius:12px;background:#f4f8fb"></iframe>
       <noscript><p>The PC builder needs JavaScript turned on.</p></noscript>
       {{ content_bottom }}</div>
     {{ column_right }}</div>
 </div>
+<script>
+/* AKNET PC builder: grow the frame to the builder's full height (one scroll bar for the whole page) and tell the
+   builder which part of it is on screen, so its dialogs and 3D panel stay in view. Same-site messages only. */
+(function () {
+  var f = document.getElementById('pcb-frame');
+  if (!f || !window.postMessage) { return; }
+  var auto = false;
+  function topBar() {
+    var b = 0, hs = document.querySelectorAll('header');
+    for (var i = 0; i < hs.length; i++) {
+      var s = getComputedStyle(hs[i]);
+      if (s.position === 'sticky' || s.position === 'fixed') {
+        var r = hs[i].getBoundingClientRect();
+        if (r.top <= 1 && r.bottom > b) { b = r.bottom; }
+      }
+    }
+    return b;
+  }
+  function view() {
+    if (!auto || !f.contentWindow) { return; }
+    var r = f.getBoundingClientRect(), bar = topBar(), top = Math.max(0, bar - r.top);
+    var bottom = Math.min(r.height, window.innerHeight - r.top);
+    f.contentWindow.postMessage({ pcbView: { top: Math.round(top), h: Math.max(1, Math.round(bottom - top)), vp: window.innerHeight } }, location.origin);
+  }
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || e.source !== f.contentWindow || !e.data || typeof e.data.pcbH !== 'number') { return; }
+    var h = Math.round(e.data.pcbH);
+    if (h < 400 || h > 40000) { return; }
+    auto = true;
+    f.style.minHeight = '0';
+    f.style.height = h + 'px';
+    view();
+  });
+  window.addEventListener('scroll', view, { passive: true });
+  window.addEventListener('resize', view);
+})();
+</script>
 {{ footer }}

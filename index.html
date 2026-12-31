@@ -32,6 +32,7 @@ header h1 b{color:var(--acc)}
 .tot{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:120px}
 .tot span{display:block;font-size:13px;color:var(--mute)}
 .tot strong{font-size:22px;font-weight:600}
+.wbuilds{display:block;font-size:12px;color:var(--mute);line-height:1.2}.wbuilds:empty{display:none}
 .wtot{text-align:start;cursor:pointer;font:inherit;color:inherit;min-height:0}.wtot:hover{border-color:var(--acc)}
 .tot.price{background:var(--acc);border-color:var(--acc)}.tot.price span{color:#e3f1fb}.tot.price strong{color:#fff}
 .targets{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -44,7 +45,7 @@ header h1 b{color:var(--acc)}
 .pmeter i.over{background:var(--warn)}
 .pmeter u{position:absolute;top:-2px;bottom:-2px;width:3px;background:var(--acc)}
 #tval,#bval{font-weight:600;min-width:64px;text-align:end;color:var(--ink)}
-@media(max-width:640px){header{grid-template-columns:1fr}.totals{justify-content:flex-start}.tot{min-width:0;flex:1}}
+@media(max-width:640px){header{grid-template-columns:1fr}.totals{justify-content:flex-start}.tot{min-width:0;flex:1;padding:8px 10px}.tot strong{font-size:17px;white-space:nowrap}.tot.price{flex:1.35}}
 </style>
 <header>
   <div>
@@ -53,7 +54,7 @@ header h1 b{color:var(--acc)}
   </div>
   <div class="totals">
     <div class="tot"><span>Estimated draw</span><strong id="draw">0W</strong></div>
-    <button class="tot wtot" id="wopen" aria-label="Open your wishlist"><span>Wishlist</span><strong id="wcount">0</strong></button>
+    <button class="tot wtot" id="wopen" aria-label="Open your wishlist"><span>Wishlist</span><strong id="wcount">0</strong><small id="wbuilds" class="wbuilds"></small></button>
     <div class="tot price"><span id="pcount">0 items</span><strong id="price">৳0</strong></div>
   </div>
   <div class="targets">
@@ -101,7 +102,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 .side{position:sticky;top:12px;align-self:start;display:grid;gap:14px;order:2}
 @media(max-width:640px){main{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}}
 @media(max-width:960px){main{gap:14px;padding-inline:14px}}
-.stagewrap{position:relative;border-radius:12px;overflow:hidden;background:#eef3f8;border:1px solid var(--line);height:min(62vh,560px);min-height:340px}
+.stagewrap{position:relative;border-radius:12px;overflow:hidden;background:#eef3f8;border:1px solid var(--line);height:min(calc(var(--vh,1vh)*62),560px);min-height:340px}
 #stage{position:absolute;inset:0}
 #stage canvas{display:block;width:100%;height:100%;touch-action:none}
 .bar3d{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;pointer-events:none}
@@ -115,6 +116,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 .ctype{position:absolute;top:62px;left:12px;font-size:13px;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 10px;pointer-events:none}
 .ctype small{display:block;font-weight:400;color:var(--mute)}
 .hint3d{position:absolute;bottom:10px;left:12px;font-size:13px;color:var(--mute);pointer-events:none}
+.touch3d{position:absolute;bottom:10px;right:12px;min-height:40px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:0 14px;font:inherit;font-size:14px;color:var(--text)}
+.touch3d[aria-pressed="true"]{background:#1376c8;color:#fff;border-color:#1376c8}
+.zoomtip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(13,14,16,.82);color:#fff;border-radius:10px;padding:10px 14px;font-size:14px;pointer-events:none}
 .test{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(13,14,16,.88);color:#eceef0;border-radius:12px;padding:12px 14px;display:none}
 .test.on{display:block}
 .trow{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline}
@@ -146,7 +150,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
     <div id="hover"></div>
     <div class="ctype" id="ctype" hidden></div>
     <div class="rgbkey" id="rgbkey" hidden>Pink = has RGB lighting</div>
-    <div class="hint3d" id="hint3d">Drag to rotate 360°, scroll or pinch to zoom</div>
+    <div class="hint3d" id="hint3d">Drag to rotate 360°, Ctrl + scroll or pinch to zoom</div>
+    <button class="touch3d" id="touch3d" hidden>Tap to rotate and zoom</button>
+    <div class="zoomtip" id="zoomtip" hidden>Hold Ctrl (⌘ on Mac) and scroll to zoom</div>
   </div>
   <div class="vis" id="vis" aria-label="Show or hide parts in the 3D view"></div>
 
@@ -230,7 +236,10 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 <style>
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;padding:16px;z-index:20}
 .dlg.on{display:grid}
-.box{background:var(--panel);border-radius:18px;width:min(720px,100%);max-height:86vh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+html.emb .dlg{top:var(--vt,0px);bottom:var(--vb,0px)}
+html.emb .toast{bottom:calc(var(--vb,0px) + 18px)}
+.side{will-change:transform}
+.box{background:var(--panel);border-radius:18px;width:min(720px,100%);max-height:calc(var(--vh,1vh)*86);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
 .box h3{margin:0;font-size:22px;padding:18px 20px 6px}
 .box .sub{padding:0 20px 10px;font-size:14px;color:var(--mute)}
 .pfilt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:0 20px 12px}.pfilt input[type=search]{flex:1;min-width:180px;font:inherit;font-size:15px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}.pfilt label{font-size:14px;color:var(--mute);display:flex;gap:6px;align-items:center;cursor:pointer}#pkcount{font-size:13px;color:var(--mute)}.slink{color:var(--acc);text-decoration:none;white-space:nowrap}.slink:hover{text-decoration:underline}
@@ -502,7 +511,8 @@ function upgrade(cat,cur,pick){
   for(const x of P){if(x.cat!==cat||x.st||!x.price||x.nospec)continue;const d=x.price-cur.price;if(d<lo||d>hi||fitsReason(x))continue;
     const r=f(x,cur);if(r&&(!best||r.s>best.s||(r.s===best.s&&x.price<best.n.price)))best={n:x,s:r.s,why:r.why}}
   if(!best)return null;
-  const tot=Object.values(S.sel).reduce((a,id)=>a+(byId[id]?byId[id].price:0),0)-cur.price+best.n.price;
+  const now=Object.values(S.sel).reduce((a,id)=>a+(byId[id]?byId[id].price:0),0);if(now>S.budget)return null;
+  const tot=now-cur.price+best.n.price;
   return pick(best.n,best.why+(tot>S.budget?` This would put your build ${tk(tot-S.budget)} over your budget.`:'')+' Explore it?');
 }
 
@@ -600,7 +610,7 @@ async function loadAcct(){
  let j=null;try{const r=await fetch(BURL,{credentials:'same-origin',cache:'no-store'});j=r.ok?await r.json():null}catch(e){}
  if(!j)return;
  // Wishlist: show everything PC-related from the store's wishlist, and send up parts only this browser had.
- if(Array.isArray(j.wishlist)){PIDMAP=null;const store=j.wishlist.map(byPid).filter(Boolean);
+ if(Array.isArray(j.wishlist)){PIDMAP=null;const store=j.wishlist.map(byPid).filter(Boolean);S.wishOther=j.wishlist.filter(pid=>!byPid(pid)).length;
   for(const id of S.wish)if(!store.includes(id)&&byId[id]&&byId[id].pid)storeWishAdd(byId[id].pid);
   S.wish=[...new Set(store.concat(S.wish.filter(id=>byId[id])))];saveWish();render()}
  if(!j.logged){S.acct=false;return}
@@ -610,14 +620,15 @@ async function loadAcct(){
   if(r&&r.ok&&r.j.build){if(!list.some(x=>x.sid===r.j.build.id))list.push(fromServer(r.j.build))}else keep.push(b)}
  S.builds=list.concat(keep);saveBuilds();if($('wdlg').classList.contains('on'))wishDraw();
 }
-function wishCount(){const c=document.getElementById('wcount');if(c)c.textContent=S.wish.length+S.builds.length}
+function wishCount(){const c=document.getElementById('wcount'),b=document.getElementById('wbuilds');if(c)c.textContent=S.wish.length+(S.wishOther||0);if(b)b.textContent=S.builds.length?`+ ${S.builds.length} saved build${S.builds.length>1?'s':''}`:''}
 const selKey=sel=>Object.keys(sel).sort().map(k=>k+':'+sel[k]).join('|');
 function wishDraw(){const L=S.wish.map(id=>byId[id]);
  const B=S.builds.map((b,i)=>{const ids=Object.values(b.sel),tot=ids.reduce((a,id)=>a+byId[id].price,0),oos=ids.filter(id=>byId[id].st).length,d=new Date(b.at);
-  return `<div class="witem"><div><div class="pname">${esc(b.name)}</div><div class="pspec">${ids.length} part${ids.length===1?'':'s'} · <b>${tk(tot)}</b> at today's prices · saved ${d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</div>${oos?`<div class="oosn">${oos} part${oos>1?'s are':' is'} out of stock right now.</div>`:''}</div><div class="bset">${selKey(b.sel)===selKey(S.sel)?'<span class="intag">On screen now</span>':`<button class="pri" data-bload="${i}">Open build</button>`}<button data-bdel="${i}">Remove</button></div></div>`}).join('');
+  return `<div class="witem"><div><div class="pname">${esc(b.name)}</div><div class="pspec">${ids.length} part${ids.length===1?'':'s'} · <b>${tk(tot)}</b> at today's prices · saved ${d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})}</div>${oos?`<div class="oosn">${oos} part${oos>1?'s are':' is'} out of stock right now.</div>`:''}</div><div class="bset">${selKey(b.sel)===selKey(S.sel)?'<span class="intag">On screen now</span>':`<button class="pri" data-bload="${i}">Open build</button>`}<button data-bwish="${i}" title="Put every part of this build in your wishlist">Add parts to wishlist</button><button data-bdel="${i}">Remove</button></div></div>`}).join('');
  const n=L.length+S.builds.length;
  $('wsub').textContent=n?'Builds and parts you saved for later. Out-of-stock parts stay here until you can order them.':'Nothing saved yet. Press "Save build" to keep your whole build, or "Wishlist" next to any part.';
- $('wlist').innerHTML=(S.builds.length?'<div class="wsec">Your builds</div>'+B:'')+(L.length?'<div class="wsec">Parts</div>':'')+L.map(p=>{const why=fitsReason(p),inb=S.sel[p.cat]===p.id;return `<div class="witem"><div><div class="pname">${p.name}</div><div class="pspec">${CATS.find(c=>c.id===p.cat).name} · <b>${p.price?tk(p.price):'Price on request'}</b>${p.st?` · ${ST_LABEL[p.st]}`:' · In stock'}${p.pid?` · <a class="slink" href="${STORE_URL(p.pid)}" target="_blank" rel="noopener">View in store</a>`:''}</div>${why&&!p.st&&!inb?`<div class="why">${why}</div>`:''}</div><div class="bset">${inb?'<span class="intag">In your build</span>':!p.st&&!why?`<button class="pri" data-wadd="${p.id}">Add to build</button>`:''}<button data-wdel="${p.id}">Remove</button></div></div>`}).join('')}
+ const other=S.wishOther?`<p class="sample" style="margin:6px 0 0">Your AKNET wishlist also has ${S.wishOther} other item${S.wishOther>1?'s':''} that aren't PC parts.${S.acct?' <a href="/index.php?route=account/wishlist" target="_top">See your full wishlist</a>':''}</p>`:'';
+ $('wlist').innerHTML=(S.builds.length?'<div class="wsec">Your builds</div>'+B:'')+(L.length?'<div class="wsec">Parts</div>':'')+L.map(p=>{const why=fitsReason(p),inb=S.sel[p.cat]===p.id;return `<div class="witem"><div><div class="pname">${p.name}</div><div class="pspec">${CATS.find(c=>c.id===p.cat).name} · <b>${p.price?tk(p.price):'Price on request'}</b>${p.st?` · ${ST_LABEL[p.st]}`:' · In stock'}${p.pid?` · <a class="slink" href="${STORE_URL(p.pid)}" target="_blank" rel="noopener">View in store</a>`:''}</div>${why&&!p.st&&!inb?`<div class="why">${why}</div>`:''}</div><div class="bset">${inb?'<span class="intag">In your build</span>':!p.st&&!why?`<button class="pri" data-wadd="${p.id}">Add to build</button>`:''}<button data-wdel="${p.id}">Remove</button></div></div>`}).join('')+other}
 function resHTML(list,showCat){return list.map(p=>{const c=CATS.find(x=>x.id===p.cat),cur=get(p.cat),why=fitsReason(p),inb=cur&&cur.id===p.id;
  return `<div class="sres${p.st&&!inb?' oos':''}"><div>${showCat?`<span class="stag">${c.name}</span>`:''}<div class="pname">${p.name}</div><div class="pspec">${p.spec} · <b>${p.price?tk(p.price):'Price on request'}</b>${p.pid?` · <a class="slink" href="${STORE_URL(p.pid)}" target="_blank" rel="noopener">View in store</a>`:''}</div>${p.st&&!inb?`<div class="oosn">${ST_NOTE[p.st]} Save it to your wishlist?</div>`:''}${why&&!inb?`<div class="why">${why}</div>`:''}</div><div class="bset">${inb?'<button disabled>In your build</button>':p.st?wishBtn(p,1):why?'<button disabled>Won\'t fit</button>':`<button class="pri" data-swap="${p.cat}:${p.id}">${cur?'Swap in':'Add'}</button>`}${p.st&&!inb?'':wishBtn(p)}</div></div>`}).join('')}
 function runRow(inp){const box=inp.nextElementSibling,q=inp.value.trim();if(!q){box.classList.remove('on');box.innerHTML='';return}
@@ -737,6 +748,8 @@ document.addEventListener('click',e=>{
     const on=S.wish.includes(id),big=!!t.dataset.big;t.setAttribute('aria-pressed',on);t.textContent=big?(on?'In your wishlist':'Add to wishlist'):(on?'♥ Saved':'♡ Wishlist');t.title=(on?'Remove from':'Save to')+' your wishlist'}
   else if(t.dataset.wadd){const p=byId[t.dataset.wadd];$('wdlg').classList.remove('on');choose(p.cat,p.id)}
   else if(t.dataset.wdel){wishDel(t.dataset.wdel);wishDraw()}
+  else if(t.dataset.bwish){const b=S.builds[+t.dataset.bwish];if(!b)return;const ids=Object.values(b.sel).filter(id=>byId[id]);let n=0;ids.forEach(id=>{if(wishAdd(id))n++});wishDraw();
+    toast(n?`Added ${n} part${n>1?'s':''} from ${esc(b.name)} to your wishlist.`:`Every part of ${esc(b.name)} is already in your wishlist.`)}
   else if(t.dataset.bdel){const i=+t.dataset.bdel,b=S.builds[i];if(!b)return;
     if(b.sid){acctPost('delete',{build_id:b.sid}).then(r=>{if(r.ok){S.builds=S.builds.filter(x=>x!==b);saveBuilds();wishDraw();toast(`${esc(b.name)} removed from your account.`)}else toast(r.j&&r.j.login?'Please sign in again to change your saved builds.':'Could not remove it just now. Please try again.')}).catch(()=>toast('Could not remove it just now. Please try again.'));return}
     S.builds.splice(i,1);saveBuilds();wishDraw();toast(`${esc(b.name)} removed.`)}
@@ -852,6 +865,10 @@ function fan(r,parent,x,y,z,axis,color,rgb){
   if(rgb){const t=new THREE.Mesh(new THREE.TorusGeometry(r*.92,.28,8,40),new THREE.MeshStandardMaterial({color:0x151515,emissive:0xff3399,emissiveIntensity:1.8,roughness:.4}));t.rotation.x=Math.PI/2;t.userData.mat=t.material;t.userData.rgb=1;o.add(t)}
   fanRotors.push(rot);parent.add(o);return o;
 }
+const COARSE=matchMedia('(pointer:coarse)').matches,S3={orbit:true};
+const ORBIT=()=>!COARSE||S3.orbit;
+function setOrbit(on){S3.orbit=on;if(typeof ctl!=='undefined'&&ctl){ctl.enabled=on;ctl.enableZoom=on}const c=typeof ren!=='undefined'&&ren?ren.domElement:null;if(c)c.style.touchAction=on?'none':'pan-y';
+ const b=document.getElementById('touch3d');if(b){b.setAttribute('aria-pressed',on);b.textContent=on?'Done rotating':'Tap to rotate and zoom'}}
 function init3d(){
   if(!window.THREE||!THREE.OrbitControls){$('loading').textContent='3D view could not load. The builder still works.';return}
   const el=$('stage');
@@ -862,6 +879,12 @@ function init3d(){
   cam=new THREE.PerspectiveCamera(34,1,1,600);
   ctl=new THREE.OrbitControls(cam,ren.domElement);ctl.enableDamping=true;ctl.dampingFactor=.1;ctl.rotateSpeed=.75;ctl.zoomSpeed=.85;ctl.minPolarAngle=.18*Math.PI;ctl.maxPolarAngle=.47*Math.PI;ctl.enablePan=false;ctl.minDistance=55;ctl.maxDistance=190;ctl.autoRotate=!reduced;ctl.autoRotateSpeed=1.1;
   ctl.addEventListener('start',()=>{ctl.autoRotate=false;$('hint3d').style.display='none'});
+  // Mouse wheel scrolls the page unless Ctrl/⌘ is held (then it zooms the model).
+  let ztT=0;ren.domElement.parentElement.addEventListener('wheel',e=>{const z=e.ctrlKey||e.metaKey;ctl.enableZoom=z&&ORBIT();
+   if(!z&&!COARSE){const t=$('zoomtip');t.hidden=false;clearTimeout(ztT);ztT=setTimeout(()=>t.hidden=true,1200)}},{capture:true,passive:true});
+  // Touch screens: a finger on the model scrolls the page until "Tap to rotate and zoom" is switched on.
+  if(COARSE){const b=$('touch3d');b.hidden=false;$('hint3d').style.display='none';setOrbit(false);
+   b.onclick=()=>setOrbit(!S3.orbit)}
   setK();resetView();
   scene.add(new THREE.HemisphereLight(0xffffff,0x30343a,1.05));
   const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(-40,60,50);scene.add(dl);
@@ -1014,7 +1037,7 @@ function onMove(e){
 function onUp(e){
   if(!drag)return;e.stopPropagation();
   const {it,kind,slots,from,to}=drag,moved=Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>14;
-  drag=null;ctl.enabled=true;ren.domElement.style.cursor='';
+  drag=null;ctl.enabled=ORBIT();ren.domElement.style.cursor='';
   if(!moved){picked={it,kind,slots,from};markers.forEach(m=>{m.material.color.set(m.userData.slot===from?0x1b3558:0x1591dc);m.scale.setScalar(m.userData.slot===from?1.35:1)});toast(`Tap a blue dot to move the ${NAMES[it.userData.cat].toLowerCase()} there.`,4000);return}
   clearMarkers();commitMove(it,kind,slots,from,to);
 }
@@ -1079,7 +1102,7 @@ function loop(now){
 $('mReal').onclick=()=>{S.mode='real';applyMode();save()};
 $('mBlue').onclick=()=>{S.mode='blue';applyMode();save()};
 $('resetv').onclick=()=>{if(ready)resetView()};
-$('arr').onclick=()=>{arrange=!arrange;if(!arrange&&ready){picked=null;clearMarkers()}$('arr').setAttribute('aria-pressed',arrange);if(ctl)ctl.autoRotate=false;
+$('arr').onclick=()=>{arrange=!arrange;if(COARSE&&arrange&&!S3.orbit)setOrbit(true);if(!arrange&&ready){picked=null;clearMarkers()}$('arr').setAttribute('aria-pressed',arrange);if(ctl)ctl.autoRotate=false;
   const h=$('hint3d');h.style.display='block';h.textContent=arrange?'Drag a part, or tap it and then tap a blue dot. Graphics card, RAM, drives, extra fans and radiator can move.':'Drag to rotate 360°, scroll or pinch to zoom'};
 
 /* ------------- boot ------------- */
@@ -1124,6 +1147,21 @@ function boot(d){
   S.sel=Object.fromEntries(Object.entries(S.sel).filter(([c,id])=>byId[id]&&byId[id].cat===c));
   render();init3d();loadFeed();
 }
+// Inside the store's PC Builder page: the page sizes this frame to the builder's full height, so there is a single
+// scroll bar. The page tells us which slice of the frame is on screen; dialogs, the toast and the 3D panel use it.
+(function(){
+ if(window.parent===window||!LIVE)return;
+ const root=document.documentElement;let last=0,view=null,vpSet=0; // --vh follows the screen height, not the visible slice, so nothing resizes while scrolling
+ const send=()=>{const h=Math.ceil(document.body.getBoundingClientRect().height);if(Math.abs(h-last)>2){last=h;try{parent.postMessage({pcbH:h},location.origin)}catch(e){}}};
+ addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent||!e.data||typeof e.data!=='object')return;
+  const v=e.data.pcbView;if(!v||!(v.h>0)||!(v.top>=0))return;view=v;root.classList.add('emb');
+  const H=root.clientHeight;root.style.setProperty('--vt',Math.min(v.top,H)+'px');root.style.setProperty('--vb',Math.max(0,H-v.top-v.h)+'px');if(v.vp>0&&Math.abs(v.vp-vpSet)>150){vpSet=v.vp;root.style.setProperty('--vh',(v.vp/100)+'px')}placeSide()});
+ let tr=0;function placeSide(){const side=document.querySelector('.side');if(!side||!view)return;
+  if(getComputedStyle(side).position==='static'){side.style.transform='';tr=0;return}
+  const main=side.parentElement,base=side.getBoundingClientRect().top+scrollY-tr,max=main.getBoundingClientRect().bottom+scrollY-base-side.offsetHeight;
+  tr=Math.max(0,Math.min(view.top+12-base,max));side.style.transform=tr?`translateY(${tr}px)`:''}
+ new ResizeObserver(()=>{send();placeSide()}).observe(document.body);addEventListener('load',send);send();
+})();
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??null);
 }
