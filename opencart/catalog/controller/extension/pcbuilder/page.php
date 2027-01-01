@@ -17,7 +17,7 @@ class ControllerExtensionPcbuilderPage extends Controller {
 		$this->document->setKeywords('pc builder, pc builder bd, pc builder bangladesh, custom pc build, build pc online, gaming pc builder, aknet pc builder');
 		$this->document->addLink($url, 'canonical');
 
-		$data['heading_title'] = 'PC Builder BD: build your custom PC online in Bangladesh';
+		$data['heading_title'] = 'PC Builder: build your custom PC online';
 		$data['page_url'] = $url;
 		$data['home_url'] = $this->url->link('common/home');
 		$data['contact_url'] = $this->url->link('information/contact');
