@@ -17,7 +17,8 @@
  *  - Writes must be POST with the header "X-Requested-With: XMLHttpRequest" and, when the browser sends
  *    an Origin header, it must be this store. Other websites cannot send that header without permission
  *    the store never gives, so they cannot save or delete builds for a signed-in visitor (CSRF).
- *  - Only whitelisted part types and whole-number product IDs of enabled products are stored. Names are
+ *  - Only whitelisted part types and whole-number product IDs of enabled products are stored (plus
+ *    ram_qty, 1-4, when more than one RAM kit is chosen). Names are
  *    reduced to letters, digits and a few symbols. Nothing else from the request reaches the database.
  *  - Stores only: customer_id, build name, list of product IDs, date. No other customer data.
  *  - At most 20 builds per customer.
@@ -195,7 +196,13 @@ class ControllerExtensionPcbuilderBuilds extends Controller {
 		}
 
 		$parts = array();
+		$ram_qty = 1;
 		foreach ($in as $type => $pid) {
+			// How many of the chosen RAM kit (1-4): the only non-product value that is kept.
+			if ($type === 'ram_qty' && is_numeric($pid) && (int)$pid == $pid && (int)$pid >= 1 && (int)$pid <= 4) {
+				$ram_qty = (int)$pid;
+				continue;
+			}
 			if (in_array($type, $this->types, true) && is_numeric($pid) && (int)$pid > 0 && (int)$pid == $pid) {
 				$parts[$type] = (int)$pid;
 			}
@@ -217,6 +224,10 @@ class ControllerExtensionPcbuilderBuilds extends Controller {
 			if (!isset($ok[$pid])) {
 				unset($parts[$type]);
 			}
+		}
+
+		if (isset($parts['ram']) && $ram_qty > 1) {
+			$parts['ram_qty'] = $ram_qty;
 		}
 
 		ksort($parts);
