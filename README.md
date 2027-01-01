@@ -5,7 +5,7 @@ By samiha binte zaman
 
 A live PC builder for [aknet.com.bd](https://aknet.com.bd). Shoppers pick parts and the builder checks they fit together while a 3D model of the PC assembles.
 
-**Status:** prototype. It runs as a single page with a snapshot of the store's catalogue, taken on 31 December 2026. It is **not** installed on the store yet and makes no calls to the store.
+**Status:** deployed on 1st January 2027
 
 ## What's here
 
