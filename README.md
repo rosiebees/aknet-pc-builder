@@ -121,3 +121,9 @@ pcbuilder folders and `DROP TABLE oc_pcb_build;` (only holds saved builds). No e
 - Title, meta description, canonical; visible H1, guide and FAQ under the builder; JSON-LD (WebApplication,
   BreadcrumbList, FAQPage).
 - Builder file has `noindex, indexifembedded`, so search engines index it only as part of /pc-builder.
+
+### SEO additions (2027-01-01)
+- Page title/H1 target "PC Builder BD" and "PC builder Bangladesh".
+- Builder sitemap: `index.php?route=extension/pcbuilder/page/sitemap` (lists /pc-builder).
+- robots.txt (live): 3 lines appended at the end (`# Sitemaps ...` and two `Sitemap:` lines). Undo: delete those 3 lines.
+- Phone: floating button shows on the homepage only.

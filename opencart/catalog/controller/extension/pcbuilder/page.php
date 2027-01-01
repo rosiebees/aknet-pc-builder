@@ -12,12 +12,12 @@ class ControllerExtensionPcbuilderPage extends Controller {
 	public function index() {
 		$url = self::pageUrl($this->registry);
 
-		$this->document->setTitle('PC Builder Bangladesh – Build Your Custom PC Online | AKNET');
-		$this->document->setDescription('Build your own PC online with the AKNET PC Builder: live prices and stock, automatic compatibility and size checks, a 3D preview and one-click add to cart. Free to use.');
-		$this->document->setKeywords('pc builder, pc builder bangladesh, custom pc build, build pc online, gaming pc builder, aknet pc builder');
+		$this->document->setTitle('PC Builder BD – Build Your Custom PC Online in Bangladesh | AKNET');
+		$this->document->setDescription('AKNET PC Builder BD: build your own PC online in Bangladesh with live prices and stock, automatic compatibility and size checks, a 3D preview and one-click add to cart. Free to use.');
+		$this->document->setKeywords('pc builder, pc builder bd, pc builder bangladesh, custom pc build, build pc online, gaming pc builder, aknet pc builder');
 		$this->document->addLink($url, 'canonical');
 
-		$data['heading_title'] = 'PC Builder Bangladesh – build your custom PC online';
+		$data['heading_title'] = 'PC Builder BD: build your custom PC online in Bangladesh';
 		$data['page_url'] = $url;
 		$data['home_url'] = $this->url->link('common/home');
 		$data['contact_url'] = $this->url->link('information/contact');
@@ -78,6 +78,22 @@ class ControllerExtensionPcbuilderPage extends Controller {
 		$data['header'] = $this->load->controller('common/header');
 
 		$this->response->setOutput($this->load->view('extension/pcbuilder/page', $data));
+	}
+
+	/**
+	 * Sitemap with the PC Builder page (listed in robots.txt): index.php?route=extension/pcbuilder/page/sitemap
+	 */
+	public function sitemap() {
+		$file = DIR_APPLICATION . 'view/javascript/pcbuilder/index.html';
+		$loc = htmlspecialchars(self::pageUrl($this->registry), ENT_XML1 | ENT_QUOTES, 'UTF-8');
+		$xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+			. '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n"
+			. '<url><loc>' . $loc . '</loc><lastmod>' . date('Y-m-d', is_file($file) ? filemtime($file) : time()) . '</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>' . "\n"
+			. '</urlset>';
+
+		$this->response->addHeader('Content-Type: application/xml; charset=utf-8');
+		$this->response->addHeader('X-Content-Type-Options: nosniff');
+		$this->response->setOutput($xml);
 	}
 
 	/**
