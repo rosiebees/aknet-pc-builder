@@ -252,7 +252,7 @@ html.emb .toast{bottom:calc(var(--vb,0px) + 18px)}
 /* Desktop inside the store page: the frame is one screen tall and the builder scrolls inside it, so the right
    column can use the browser's own sticky positioning (smooth, no script moving it while you scroll). */
 html.split{height:100%;overflow:hidden}
-html.split body{height:100%;overflow-y:auto}
+html.split body{height:100%;overflow-y:auto;overscroll-behavior-y:contain}
 .box{background:var(--panel);border-radius:18px;width:min(720px,100%);max-height:calc(var(--vh,1vh)*86);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
 .box h3{margin:0;font-size:22px;padding:18px 20px 6px}
 .box .sub{padding:0 20px 10px;font-size:14px;color:var(--mute)}
@@ -1236,7 +1236,8 @@ function boot(d){
   fit=false;const h=Math.ceil(document.body.getBoundingClientRect().height);if(Math.abs(h-last)>2){last=h;try{parent.postMessage({pcbH:h},location.origin)}catch(e){}}};
  mq.addEventListener?mq.addEventListener('change',send):mq.addListener(send);
  // Split mode, mouse wheel: first bring the whole builder on screen (page scrolls until the builder's top meets the
- // store's header bar), then scroll inside it; at the builder's top or bottom the wheel moves the store page again.
+ // store's header bar), then scroll inside it. At the builder's top the wheel moves the store page back up; at its
+ // bottom the builder simply stops (the store footer stays below, reachable by scrolling outside the builder).
  const can=(el,dy)=>{for(;el&&el!==document.body&&el.nodeType===1;el=el.parentElement){const s=getComputedStyle(el).overflowY;
    if((s==='auto'||s==='scroll')&&el.scrollHeight>el.clientHeight+1&&(dy>0?el.scrollTop+el.clientHeight<el.scrollHeight-1:el.scrollTop>0))return true}return false};
  addEventListener('wheel',e=>{if(!root.classList.contains('split')||e.ctrlKey||!e.deltaY)return;let fr,bar=0;
@@ -1244,7 +1245,8 @@ function boot(d){
   const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1),b=document.body;
   if(dy>0&&fr.top>bar+1){e.preventDefault();parent.scrollBy(0,Math.min(dy,fr.top-bar));return}
   if(can(e.target,dy))return;
-  if((dy<0&&b.scrollTop<=0)||(dy>0&&b.scrollTop+b.clientHeight>=b.scrollHeight-1)){e.preventDefault();parent.scrollBy(0,dy)}},{passive:false});
+  if(dy<0&&b.scrollTop<=0){e.preventDefault();parent.scrollBy(0,dy)}
+  else if(dy>0&&b.scrollTop+b.clientHeight>=b.scrollHeight-1)e.preventDefault()},{passive:false});
  addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent||!e.data||typeof e.data!=='object')return;
   const v=e.data.pcbView;if(!v||!(v.h>0)||!(v.top>=0))return;view=v;root.classList.add('emb');
   const H=root.clientHeight;root.style.setProperty('--vt',Math.min(v.top,H)+'px');root.style.setProperty('--vb',Math.max(0,H-v.top-v.h)+'px');if(v.vp>0&&Math.abs(v.vp-vpSet)>150){vpSet=v.vp;root.style.setProperty('--vh',(v.vp/100)+'px')}placeSide()});
