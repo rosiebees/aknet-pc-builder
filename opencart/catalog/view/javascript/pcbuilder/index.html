@@ -115,11 +115,15 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 .bar3d .pri{min-height:44px}
 #hover{position:absolute;pointer-events:none;background:#0d0e10;color:#eceef0;font-size:13px;padding:5px 9px;border-radius:8px;display:none;white-space:nowrap}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px}
-.ctype{position:absolute;top:62px;left:12px;font-size:13px;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 10px;pointer-events:none}
+.tags3d{position:absolute;top:calc(var(--b3h,48px) + 14px);left:12px;right:12px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none}
+.ctype{font-size:13px;font-weight:600;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 10px;pointer-events:none}
 .ctype small{display:block;font-weight:400;color:var(--mute)}
 .hint3d{position:absolute;bottom:10px;left:12px;font-size:13px;color:var(--mute);pointer-events:none}
-.touch3d{position:absolute;bottom:10px;right:12px;min-height:40px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:0 14px;font:inherit;font-size:14px;color:var(--text)}
+.touch3d{position:absolute;bottom:10px;left:12px;width:40px;height:40px;min-height:40px;padding:0;display:grid;place-items:center;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:50%;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.touch3d[hidden]{display:none}
+.touch3d svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .touch3d[aria-pressed="true"]{background:#1376c8;color:#fff;border-color:#1376c8}
+.stagewrap.coarse .hint3d{left:62px;right:12px}
 .zoomtip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(13,14,16,.82);color:#fff;border-radius:10px;padding:10px 14px;font-size:14px;pointer-events:none}
 .test{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(13,14,16,.88);color:#eceef0;border-radius:12px;padding:12px 14px;display:none}
 .test.on{display:block}
@@ -129,7 +133,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 #tchart{width:100%;height:70px;display:block;margin:6px 0}
 #tlog{font-size:14px;max-height:4.6em;overflow:auto;margin:0;padding:0;list-style:none}
 #tlog li.bad{color:#ff8a78}#tlog li.acc{color:#ffb08a}
-.rgbkey{position:absolute;right:12px;bottom:10px;font-size:13px;font-weight:600;color:#ff9be9;background:rgba(11,36,64,.8);padding:4px 10px;border-radius:12px;pointer-events:none}
+.rgbkey{font-size:13px;font-weight:600;color:#ff9be9;background:rgba(11,36,64,.8);padding:4px 10px;border-radius:12px;pointer-events:none}
 .ktag{display:inline-block;font-size:11px;font-weight:700;color:#1376c8;background:#e8f3fc;border:1px solid #b9dcf5;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
 .rgbtag{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(90deg,#e8366f,#f59e0b,#16a34a,#1591dc,#7c3aed);border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:2px}
 .vis{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
@@ -151,10 +155,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
       <div class="seg"><button id="arr" aria-pressed="false">Arrange parts</button><button id="resetv">Reset view</button></div>
     </div>
     <div id="hover"></div>
-    <div class="ctype" id="ctype" hidden></div>
-    <div class="rgbkey" id="rgbkey" hidden>Pink = has RGB lighting</div>
+    <div class="tags3d"><div class="ctype" id="ctype" hidden></div><div class="rgbkey" id="rgbkey" hidden>Pink = has RGB lighting</div></div>
     <div class="hint3d" id="hint3d">Drag to rotate 360°, Ctrl + scroll or pinch to zoom</div>
-    <button class="touch3d" id="touch3d" hidden>Tap to rotate and zoom</button>
+    <button class="touch3d" id="touch3d" hidden aria-pressed="false" aria-label="Rotate and zoom the 3D view" title="Rotate and zoom"></button>
     <div class="zoomtip" id="zoomtip" hidden>Hold Ctrl (⌘ on Mac) and scroll to zoom</div>
   </div>
   <div class="vis" id="vis" aria-label="Show or hide parts in the 3D view"></div>
@@ -274,7 +277,7 @@ html.split body{height:100%;overflow-y:auto;overscroll-behavior-y:contain}
 @media(max-width:640px){.opts .opt{grid-template-columns:minmax(0,1fr)}.opts .opt>.pr{grid-column:auto}.opts .opt>:last-child{justify-self:start;justify-content:flex-start;display:flex;flex-wrap:wrap;gap:8px;align-items:center}}
 .tier{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 6px;margin-left:6px;color:var(--mute)}
 .boxfoot{display:flex;gap:8px;justify-content:flex-end;padding:12px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(140%);background:#0d0e10;color:#eceef0;border-radius:14px;padding:12px 18px;z-index:30;display:flex;gap:12px;align-items:center;transition:transform .35s;max-width:calc(100vw - 32px)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(140%);background:#0d0e10;color:#eceef0;border-radius:14px;padding:12px 18px;z-index:30;display:flex;gap:12px;align-items:center;transition:transform .35s;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box}
 .toast.on{transform:translateX(-50%) translateY(0)}
 .toast b{color:var(--acc)}
 </style>
@@ -944,7 +947,8 @@ function fan(r,parent,x,y,z,axis,color,rgb){
 const COARSE=matchMedia('(pointer:coarse)').matches,S3={orbit:true};
 const ORBIT=()=>!COARSE||S3.orbit;
 function setOrbit(on){S3.orbit=on;if(typeof ctl!=='undefined'&&ctl){ctl.enabled=on;ctl.enableZoom=on}const c=typeof ren!=='undefined'&&ren?ren.domElement:null;if(c)c.style.touchAction=on?'none':'pan-y';
- const b=document.getElementById('touch3d');if(b){b.setAttribute('aria-pressed',on);b.textContent=on?'Done rotating':'Tap to rotate and zoom'}}
+ const b=document.getElementById('touch3d');if(b){b.setAttribute('aria-pressed',on);const l=on?'Done rotating and zooming':'Rotate and zoom the 3D view';b.setAttribute('aria-label',l);b.title=on?'Done':'Rotate and zoom';
+  b.innerHTML=on?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg>'}}
 function init3d(){
   if(!window.THREE||!THREE.OrbitControls){$('loading').textContent='3D view could not load. The builder still works.';return}
   const el=$('stage');
@@ -959,7 +963,7 @@ function init3d(){
   let ztT=0;ren.domElement.parentElement.addEventListener('wheel',e=>{const z=e.ctrlKey||e.metaKey;ctl.enableZoom=z&&ORBIT();
    if(!z&&!COARSE){const t=$('zoomtip');t.hidden=false;clearTimeout(ztT);ztT=setTimeout(()=>t.hidden=true,1200)}},{capture:true,passive:true});
   // Touch screens: a finger on the model scrolls the page until "Tap to rotate and zoom" is switched on.
-  if(COARSE){const b=$('touch3d');b.hidden=false;$('hint3d').style.display='none';setOrbit(false);
+  if(COARSE){const b=$('touch3d');b.hidden=false;document.querySelector('.stagewrap').classList.add('coarse');$('hint3d').style.display='none';setOrbit(false);
    b.onclick=()=>setOrbit(!S3.orbit)}
   setK();resetView();
   scene.add(new THREE.HemisphereLight(0xffffff,0x30343a,1.05));
@@ -1264,6 +1268,9 @@ function boot(d){
  window.__pcbPlace=place;addEventListener('resize',place);
  const ro=new ResizeObserver(place);ro.observe(document.body);const sd=document.querySelector('.side');sd&&ro.observe(sd);
 })();
+// The case-size label sits just under the 3D toolbar, which wraps to two rows on narrow screens.
+(function(){const w=document.querySelector('.stagewrap'),t=document.querySelector('.bar3d');if(!w||!t)return;
+ const f=()=>w.style.setProperty('--b3h',Math.round(t.offsetHeight)+'px');f();new ResizeObserver(f).observe(t)})();
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??null);
 }
