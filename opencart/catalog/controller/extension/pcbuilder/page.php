@@ -6,7 +6,7 @@
  * and the theme's styles can't affect each other.
  *
  * SEO: title, description and canonical address are set here; page.twig adds a short visible
- * guide and FAQ, plus structured data (WebApplication, BreadcrumbList, FAQPage).
+ * guide and FAQ, plus structured data (WebApplication, BreadcrumbList).
  */
 class ControllerExtensionPcbuilderPage extends Controller {
 	public function index() {
@@ -22,19 +22,6 @@ class ControllerExtensionPcbuilderPage extends Controller {
 		$data['home_url'] = $this->url->link('common/home');
 		$data['contact_url'] = $this->url->link('information/contact');
 		$data['store_name'] = $this->config->get('config_name');
-
-		// FAQ shown on the page and repeated in the structured data (same text in both, as search engines require).
-		$data['faq'] = array(
-			array('q' => 'Is the PC Builder free to use?', 'a' => "Yes. It's free, and you don't need an account to build or add parts to your cart."),
-			array('q' => 'Are the prices up to date?', 'a' => 'Yes. Prices and stock are read from the AKNET store and refreshed every few minutes. Out-of-stock parts are shown too, and you can add them to your wishlist.'),
-			array('q' => 'Can I save a build for later?', 'a' => "Yes. Save it and it appears in your wishlist. If you're signed in to your AKNET account, saved builds stay on your account."),
-			array('q' => 'Need help choosing parts?', 'a' => "Start from one of the suggested builds, or contact AKNET and we'll help you pick.")
-		);
-
-		$faq_ld = array();
-		foreach ($data['faq'] as $f) {
-			$faq_ld[] = array('@type' => 'Question', 'name' => $f['q'], 'acceptedAnswer' => array('@type' => 'Answer', 'text' => $f['a']));
-		}
 
 		$data['jsonld'] = json_encode(array(
 			'@context' => 'https://schema.org',
@@ -55,8 +42,7 @@ class ControllerExtensionPcbuilderPage extends Controller {
 						array('@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => $data['home_url']),
 						array('@type' => 'ListItem', 'position' => 2, 'name' => 'PC Builder', 'item' => $url)
 					)
-				),
-				array('@type' => 'FAQPage', 'mainEntity' => $faq_ld)
+				)
 			)
 		), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
 
