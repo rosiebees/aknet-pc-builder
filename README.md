@@ -112,3 +112,12 @@ Deployed to aknet.com.bd (public_html), copied server-side from the tested stagi
 
 Undo: `DELETE FROM oc_event WHERE code='pcbuilder_button';` removes the button at once; then delete the three
 pcbuilder folders and `DROP TABLE oc_pcb_build;` (only holds saved builds). No existing file or row was changed.
+
+## SEO (2027-01-01)
+
+- Address: `oc_seo_url` row (store 0, language 1, query `extension/pcbuilder/page`, keyword `pc-builder`) makes
+  https://aknet.com.bd/pc-builder work. page.php uses it for the canonical link and the floating button.
+  Undo: `DELETE FROM oc_seo_url WHERE keyword='pc-builder';` (links fall back to index.php?route=...).
+- Title, meta description, canonical; visible H1, guide and FAQ under the builder; JSON-LD (WebApplication,
+  BreadcrumbList, FAQPage).
+- Builder file has `noindex, indexifembedded`, so search engines index it only as part of /pc-builder.
