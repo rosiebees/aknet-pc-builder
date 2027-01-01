@@ -124,6 +124,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 .touch3d svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .touch3d[aria-pressed="true"]{background:#1376c8;color:#fff;border-color:#1376c8}
 .stagewrap.coarse .hint3d{left:62px;right:12px}
+.stagewrap:has(#rgbkey:not([hidden])) .hint3d{bottom:46px}
 .zoomtip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(13,14,16,.82);color:#fff;border-radius:10px;padding:10px 14px;font-size:14px;pointer-events:none}
 .test{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(13,14,16,.88);color:#eceef0;border-radius:12px;padding:12px 14px;display:none}
 .test.on{display:block}
@@ -133,7 +134,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 #tchart{width:100%;height:70px;display:block;margin:6px 0}
 #tlog{font-size:14px;max-height:4.6em;overflow:auto;margin:0;padding:0;list-style:none}
 #tlog li.bad{color:#ff8a78}#tlog li.acc{color:#ffb08a}
-.rgbkey{font-size:13px;font-weight:600;color:#ff9be9;background:rgba(11,36,64,.8);padding:4px 10px;border-radius:12px;pointer-events:none}
+.rgbkey{position:absolute;right:12px;bottom:10px;font-size:13px;font-weight:600;color:#ff9be9;background:rgba(11,36,64,.8);padding:4px 10px;border-radius:12px;pointer-events:none}
 .ktag{display:inline-block;font-size:11px;font-weight:700;color:#1376c8;background:#e8f3fc;border:1px solid #b9dcf5;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
 .rgbtag{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(90deg,#e8366f,#f59e0b,#16a34a,#1591dc,#7c3aed);border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:2px}
 .vis{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
@@ -155,7 +156,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
       <div class="seg"><button id="arr" aria-pressed="false">Arrange parts</button><button id="resetv">Reset view</button></div>
     </div>
     <div id="hover"></div>
-    <div class="tags3d"><div class="ctype" id="ctype" hidden></div><div class="rgbkey" id="rgbkey" hidden>Pink = has RGB lighting</div></div>
+    <div class="tags3d"><div class="ctype" id="ctype" hidden></div></div>
+    <div class="rgbkey" id="rgbkey" hidden>Pink = has RGB lighting</div>
     <div class="hint3d" id="hint3d">Drag to rotate 360°, Ctrl + scroll or pinch to zoom</div>
     <button class="touch3d" id="touch3d" hidden aria-pressed="false" aria-label="Rotate and zoom the 3D view" title="Rotate and zoom"></button>
     <div class="zoomtip" id="zoomtip" hidden>Hold Ctrl (⌘ on Mac) and scroll to zoom</div>
