@@ -127,3 +127,5 @@ pcbuilder folders and `DROP TABLE oc_pcb_build;` (only holds saved builds). No e
 - Builder sitemap: `index.php?route=extension/pcbuilder/page/sitemap` (lists /pc-builder).
 - robots.txt (live): 3 lines appended at the end (`# Sitemaps ...` and two `Sitemap:` lines). Undo: delete those 3 lines.
 - Phone: floating button shows on the homepage only.
+- Desktop: the builder frame is one screen tall and scrolls inside; the right column uses native CSS sticky (offset set on resize only), so it no longer shakes. Phones keep the full-height frame.
+- RAM: single sticks can be 1, 2, 3 or 4 (limited by the board's slots).

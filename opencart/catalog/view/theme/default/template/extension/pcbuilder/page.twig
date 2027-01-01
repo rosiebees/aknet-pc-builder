@@ -42,12 +42,14 @@
     {{ column_right }}</div>
 </div>
 <script>
-/* AKNET PC builder: grow the frame to the builder's full height (one scroll bar for the whole page) and tell the
-   builder which part of it is on screen, so its dialogs and 3D panel stay in view. Same-site messages only. */
+/* AKNET PC builder frame. Phones: the frame grows to the builder's full height (one scroll bar for the page).
+   Wider screens: the frame is one screen tall (below the store's header bar) and the builder scrolls inside it, so
+   its right column stays steady. The builder is also told which part of it is on screen, for its dialogs.
+   Same-site messages only. */
 (function () {
   var f = document.getElementById('pcb-frame');
   if (!f || !window.postMessage) { return; }
-  var auto = false;
+  var auto = false, fit = false, bar0 = 0;
   function topBar() {
     var b = 0, hs = document.querySelectorAll('header');
     for (var i = 0; i < hs.length; i++) {
@@ -59,6 +61,16 @@
     }
     return b;
   }
+  window.pcbTopBar = topBar;
+  function fitH() {
+    var b = topBar();
+    if (window.scrollY > 50) { bar0 = b; }
+    return Math.max(480, window.innerHeight - (bar0 || Math.min(b, 48)));
+  }
+  function setFit() {
+    var h = fitH();
+    if (Math.abs((parseInt(f.style.height, 10) || 0) - h) > 2) { f.style.height = h + 'px'; }
+  }
   function view() {
     if (!auto || !f.contentWindow) { return; }
     var r = f.getBoundingClientRect(), bar = topBar(), top = Math.max(0, bar - r.top);
@@ -66,7 +78,10 @@
     f.contentWindow.postMessage({ pcbView: { top: Math.round(top), h: Math.max(1, Math.round(bottom - top)), vp: window.innerHeight } }, location.origin);
   }
   window.addEventListener('message', function (e) {
-    if (e.origin !== location.origin || e.source !== f.contentWindow || !e.data || typeof e.data.pcbH !== 'number') { return; }
+    if (e.origin !== location.origin || e.source !== f.contentWindow || !e.data) { return; }
+    if (e.data.pcbFit === true) { auto = true; fit = true; f.style.minHeight = '0'; setFit(); view(); return; }
+    if (typeof e.data.pcbH !== 'number') { return; }
+    fit = false;
     var h = Math.round(e.data.pcbH);
     if (h < 400 || h > 40000) { return; }
     auto = true;
@@ -74,8 +89,8 @@
     f.style.height = h + 'px';
     view();
   });
-  window.addEventListener('scroll', view, { passive: true });
-  window.addEventListener('resize', view);
+  window.addEventListener('scroll', function () { if (fit) { setFit(); } view(); }, { passive: true });
+  window.addEventListener('resize', function () { if (fit) { setFit(); } view(); });
 })();
 </script>
 {{ footer }}

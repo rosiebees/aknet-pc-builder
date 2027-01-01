@@ -101,7 +101,7 @@ header h1 b{color:var(--acc)}
 
 <style>
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;padding:20px max(16px,4vw) 40px;max-width:1500px;margin:0 auto}
-.side{position:sticky;top:12px;align-self:start;display:grid;gap:14px;order:2}
+.side{position:sticky;top:var(--sidetop,12px);align-self:start;display:grid;gap:14px;order:2}
 @media(max-width:640px){main{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}.sres,.opt,.hcard{grid-template-columns:minmax(0,1fr)}.sres>:last-child,.opt>:last-child,.hcard>:last-child{justify-self:start;justify-content:flex-start;display:flex;flex-wrap:wrap;gap:8px;align-items:center}}
 @media(max-width:960px){main{gap:14px;padding-inline:14px}}
 .stagewrap{position:relative;border-radius:12px;overflow:hidden;background:#eef3f8;border:1px solid var(--line);height:min(calc(var(--vh,1vh)*62),560px);min-height:340px}
@@ -249,8 +249,10 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 .dlg.on{display:grid}
 html.emb .dlg{top:var(--vt,0px);bottom:var(--vb,0px)}
 html.emb .toast{bottom:calc(var(--vb,0px) + 18px)}
-.side{will-change:transform}
-html.jsside .side{position:relative;top:auto}
+/* Desktop inside the store page: the frame is one screen tall and the builder scrolls inside it, so the right
+   column can use the browser's own sticky positioning (smooth, no script moving it while you scroll). */
+html.split{height:100%;overflow:hidden}
+html.split body{height:100%;overflow-y:auto}
 .box{background:var(--panel);border-radius:18px;width:min(720px,100%);max-height:calc(var(--vh,1vh)*86);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
 .box h3{margin:0;font-size:22px;padding:18px 20px 6px}
 .box .sub{padding:0 20px 10px;font-size:14px;color:var(--mute)}
@@ -426,7 +428,7 @@ const ramQ=()=>Math.max(1,Math.min(4,S.ramQ|0||1));
 const ramN=(r=get('ram'))=>r?r.sticks*(r.id===S.sel.ram?ramQ():1):0;
 const ramGB=(r=get('ram'))=>r?r.gb*(r.id===S.sel.ram?ramQ():1):0;
 const ramMaxQ=(r=get('ram'),b=get('board'))=>r?Math.max(1,Math.floor(Math.min(4,b?b.dimms:4)/r.sticks)):1;
-const ramOpts=r=>(r.sticks===1?[1,2,4]:[1,2]).filter(q=>q<=ramMaxQ(r));
+const ramOpts=r=>(r.sticks===1?[1,2,3,4]:[1,2]).filter(q=>q<=ramMaxQ(r));
 const buildCost=(sel=S.sel,q=ramQ())=>Object.entries(sel).reduce((a,[c,id])=>a+(byId[id]?byId[id].price*(c==='ram'?q:1):0),0);
 const linePrice=(c,id)=>byId[id]?byId[id].price*(c==='ram'&&id===S.sel.ram?ramQ():1):0;
 const effPart=(c,p)=>c==='ram'&&p&&p.id===S.sel.ram?Object.assign({},p,{gb:ramGB(p),sticks:ramN(p)}):p;
@@ -1226,27 +1228,39 @@ function boot(d){
 (function(){
  if(window.parent===window||!LIVE)return;
  const root=document.documentElement;let last=0,view=null,vpSet=0; // --vh follows the screen height, not the visible slice, so nothing resizes while scrolling
- const send=()=>{const h=Math.ceil(document.body.getBoundingClientRect().height);if(Math.abs(h-last)>2){last=h;try{parent.postMessage({pcbH:h},location.origin)}catch(e){}}};
+ const mq=matchMedia('(max-width:640px)');let fit=false;
+ // Phones: the frame grows to the builder's full height (one scroll bar). Wider screens: the frame is one screen tall
+ // and the builder scrolls inside it (split mode), which keeps the right column steady.
+ const send=()=>{const split=!mq.matches;if(split!==root.classList.contains('split'))root.classList.toggle('split',split);
+  if(split){if(!fit){fit=true;last=0;try{parent.postMessage({pcbFit:true},location.origin)}catch(e){}}return}
+  fit=false;const h=Math.ceil(document.body.getBoundingClientRect().height);if(Math.abs(h-last)>2){last=h;try{parent.postMessage({pcbH:h},location.origin)}catch(e){}}};
+ mq.addEventListener?mq.addEventListener('change',send):mq.addListener(send);
+ // Split mode, mouse wheel: first bring the whole builder on screen (page scrolls until the builder's top meets the
+ // store's header bar), then scroll inside it; at the builder's top or bottom the wheel moves the store page again.
+ const can=(el,dy)=>{for(;el&&el!==document.body&&el.nodeType===1;el=el.parentElement){const s=getComputedStyle(el).overflowY;
+   if((s==='auto'||s==='scroll')&&el.scrollHeight>el.clientHeight+1&&(dy>0?el.scrollTop+el.clientHeight<el.scrollHeight-1:el.scrollTop>0))return true}return false};
+ addEventListener('wheel',e=>{if(!root.classList.contains('split')||e.ctrlKey||!e.deltaY)return;let fr,bar=0;
+  try{fr=window.frameElement.getBoundingClientRect();bar=parent.pcbTopBar?parent.pcbTopBar():0}catch(x){return}
+  const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1),b=document.body;
+  if(dy>0&&fr.top>bar+1){e.preventDefault();parent.scrollBy(0,Math.min(dy,fr.top-bar));return}
+  if(can(e.target,dy))return;
+  if((dy<0&&b.scrollTop<=0)||(dy>0&&b.scrollTop+b.clientHeight>=b.scrollHeight-1)){e.preventDefault();parent.scrollBy(0,dy)}},{passive:false});
  addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent||!e.data||typeof e.data!=='object')return;
   const v=e.data.pcbView;if(!v||!(v.h>0)||!(v.top>=0))return;view=v;root.classList.add('emb');
   const H=root.clientHeight;root.style.setProperty('--vt',Math.min(v.top,H)+'px');root.style.setProperty('--vb',Math.max(0,H-v.top-v.h)+'px');if(v.vp>0&&Math.abs(v.vp-vpSet)>150){vpSet=v.vp;root.style.setProperty('--vh',(v.vp/100)+'px')}placeSide()});
- function placeSide(){window.__pcbView=view;window.__pcbPlace&&window.__pcbPlace()}
+ function placeSide(){window.__pcbView=view;window.__pcbPlace&&window.__pcbPlace()} // (view kept for dialogs and the toast)
  new ResizeObserver(()=>{send();placeSide()}).observe(document.body);addEventListener('load',send);send();
 })();
-// Right column (3D view + checks) and left column (parts) scroll independently: the right one moves with the page
-// only until its last card is on screen, then stays put while the parts list carries on; scrolling back up brings
-// its top back into view. Works inside the store page (visible slice reported by the page) and on its own.
+// Right column (3D view + checks) and left column (parts) scroll independently, using the browser's sticky positioning:
+// the right column moves with the parts list only until its last card (Cooling check) is on screen, then stays put.
+// Its sticky offset is worked out when sizes change, never while scrolling, so it cannot shake.
 (function(){
- let tr=0;const root=document.documentElement;root.classList.add('jsside');
+ const root=document.documentElement;let cur=null;
  function place(){const side=document.querySelector('.side');if(!side)return;
-  if(matchMedia('(max-width:640px)').matches){if(tr){tr=0;side.style.transform=''}return}
-  const v=window.__pcbView||{top:scrollY,h:innerHeight},main=side.parentElement,H=side.offsetHeight;
-  const base=side.getBoundingClientRect().top+scrollY-tr,max=Math.max(0,main.getBoundingClientRect().bottom+scrollY-base-H);
-  const hi=v.top+12-base,lo=v.top+v.h-12-H-base;
-  let t=H<=v.h-24?hi:Math.min(Math.max(tr,lo),hi);t=Math.round(Math.max(0,Math.min(t,max)));
-  if(t!==tr){tr=t;side.style.transform=tr?`translateY(${tr}px)`:''}}
- window.__pcbPlace=place;addEventListener('scroll',place,{passive:true});addEventListener('resize',place);
- new ResizeObserver(place).observe(document.body);
+  const vh=root.classList.contains('split')?document.body.clientHeight:innerHeight;
+  const t=Math.min(12,Math.round(vh-side.offsetHeight-12));if(t!==cur){cur=t;root.style.setProperty('--sidetop',t+'px')}}
+ window.__pcbPlace=place;addEventListener('resize',place);
+ const ro=new ResizeObserver(place);ro.observe(document.body);const sd=document.querySelector('.side');sd&&ro.observe(sd);
 })();
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??null);
