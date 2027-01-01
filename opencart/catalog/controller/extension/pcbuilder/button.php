@@ -16,7 +16,9 @@ class ControllerExtensionPcbuilderButton extends Controller {
 			return;
 		}
 
-		$href = htmlspecialchars($this->url->link('extension/pcbuilder/page'), ENT_QUOTES, 'UTF-8');
+		// Same address as the page's canonical (/pc-builder when SEO addresses are on).
+		require_once DIR_APPLICATION . 'controller/extension/pcbuilder/page.php';
+		$href = htmlspecialchars(ControllerExtensionPcbuilderPage::pageUrl($this->registry), ENT_QUOTES, 'UTF-8');
 
 		$html = '<a id="pcb-fab" href="' . $href . '" aria-label="Explore our PC Builder">'
 			. '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, indexifembedded">
 <title>AKNET PC builder</title>
 <meta name="claude:search" content="An interactive PC builder prototype for an online computer store. Shoppers pick a CPU, motherboard, RAM, storage, graphics card, power supply, case and cooling from a list while a rotatable 3D model of the PC assembles itself, with a realistic and a blueprint view. It checks compatibility, compares power draw against a wattage target, offers optional upgrade tips, asks what the PC is for (day-to-day use, office, research, gaming, content creation, graphics design) to suggest builds and gently suggest parts that kind of work usually needs (including a webcam for content creators), warns before checkout if a required part is missing; a cooling check compares the CPU's rated heat output with the cooler's rated capacity; it shows RAM and graphics memory bandwidth worked out from official specs; an arrange mode lets shoppers drag the graphics card, RAM, drives, fans and radiator into real mounting spots, and parts can be hidden from the 3D view. Four case sizes (mini-ITX, micro-ATX, mid tower, full tower) change the 3D model and check motherboard size and graphics card length; RGB parts light up in colour and show in pink in the blueprint view. Uses every product AKNET lists for each part, with live compatibility checks. Similar to store PC configurators and PC building games.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -61,14 +62,14 @@ header h1 b{color:var(--acc)}
   <div class="targets">
   <div class="power">
     <label for="target">My power target</label>
-    <input id="target" type="range" min="150" max="1000" step="25" value="300" aria-describedby="pnote">
+    <input id="target" type="range" min="150" max="2000" step="25" value="300" aria-describedby="pnote">
     <div id="tval">300W</div>
     <div class="pmeter" aria-hidden="true"><i id="pbar"></i><u id="pmark"></u></div>
     <div id="pnote" class="brandline" style="grid-column:1/-1;margin:0"></div>
   </div>
   <div class="power">
     <label for="budget">My budget</label>
-    <input id="budget" type="range" min="20000" max="500000" step="5000" value="100000" aria-describedby="bnote">
+    <input id="budget" type="range" min="20000" max="2000000" step="5000" value="100000" aria-describedby="bnote">
     <div id="bval">৳1,00,000</div>
     <div class="pmeter" aria-hidden="true"><i id="bbar"></i><u id="bmark"></u></div>
     <div id="bnote" class="brandline" style="grid-column:1/-1;margin:0"></div>
@@ -101,7 +102,7 @@ header h1 b{color:var(--acc)}
 <style>
 main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;padding:20px max(16px,4vw) 40px;max-width:1500px;margin:0 auto}
 .side{position:sticky;top:12px;align-self:start;display:grid;gap:14px;order:2}
-@media(max-width:640px){main{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}}
+@media(max-width:640px){main{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}.sres,.opt,.hcard{grid-template-columns:minmax(0,1fr)}.sres>:last-child,.opt>:last-child,.hcard>:last-child{justify-self:start;justify-content:flex-start;display:flex;flex-wrap:wrap;gap:8px;align-items:center}}
 @media(max-width:960px){main{gap:14px;padding-inline:14px}}
 .stagewrap{position:relative;border-radius:12px;overflow:hidden;background:#eef3f8;border:1px solid var(--line);height:min(calc(var(--vh,1vh)*62),560px);min-height:340px}
 #stage{position:absolute;inset:0}
@@ -249,6 +250,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 html.emb .dlg{top:var(--vt,0px);bottom:var(--vb,0px)}
 html.emb .toast{bottom:calc(var(--vb,0px) + 18px)}
 .side{will-change:transform}
+html.jsside .side{position:relative;top:auto}
 .box{background:var(--panel);border-radius:18px;width:min(720px,100%);max-height:calc(var(--vh,1vh)*86);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
 .box h3{margin:0;font-size:22px;padding:18px 20px 6px}
 .box .sub{padding:0 20px 10px;font-size:14px;color:var(--mute)}
@@ -267,6 +269,7 @@ html.emb .toast{bottom:calc(var(--vb,0px) + 18px)}
 .intag{font-size:13px;font-weight:600;color:var(--acc);background:var(--accsoft);border-radius:8px;padding:6px 10px;white-space:nowrap}
 @media(max-width:560px){.witem{grid-template-columns:minmax(0,1fr)}.witem .bset{justify-content:flex-start}}
 .opt .why{font-size:13px;color:var(--bad)}
+@media(max-width:640px){.opts .opt{grid-template-columns:minmax(0,1fr)}.opts .opt>.pr{grid-column:auto}.opts .opt>:last-child{justify-self:start;justify-content:flex-start;display:flex;flex-wrap:wrap;gap:8px;align-items:center}}
 .tier{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:5px;padding:0 6px;margin-left:6px;color:var(--mute)}
 .boxfoot{display:flex;gap:8px;justify-content:flex-end;padding:12px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(140%);background:#0d0e10;color:#eceef0;border-radius:14px;padding:12px 18px;z-index:30;display:flex;gap:12px;align-items:center;transition:transform .35s;max-width:calc(100vw - 32px)}
@@ -701,8 +704,8 @@ function render(){
   $('price').textContent=tk(total);$('pcount').textContent=ids.length+(ids.length===1?' item':' items');
   $('draw').textContent=d+'W';
   $('target').value=S.target;$('tval').textContent=S.target+'W';
-  const max=1000;$('pbar').style.width=Math.min(100,d/max*100)+'%';$('pbar').classList.toggle('over',d>S.target);$('pmark').style.left=`calc(${S.target/max*100}% - 1px)`;
-  const bmax=500000;$('budget').value=S.budget;$('bval').textContent=tk(S.budget);$('bbar').style.width=Math.min(100,total/bmax*100)+'%';$('bbar').classList.toggle('over',total>S.budget);$('bmark').style.left=`calc(${S.budget/bmax*100}% - 1px)`;
+  const max=2000;$('pbar').style.width=Math.min(100,d/max*100)+'%';$('pbar').classList.toggle('over',d>S.target);$('pmark').style.left=`calc(${S.target/max*100}% - 1px)`;
+  const bmax=2000000;$('budget').value=S.budget;$('bval').textContent=tk(S.budget);$('bbar').style.width=Math.min(100,total/bmax*100)+'%';$('bbar').classList.toggle('over',total>S.budget);$('bmark').style.left=`calc(${S.budget/bmax*100}% - 1px)`;
   $('bnote').textContent=total>S.budget?`${tk(total-S.budget)} over your budget.`:`${tk(S.budget-total)} left in your budget.`;
   const p=get('psu');
   $('pnote').textContent=d>S.target?`About ${d-S.target}W over your target.`:`${S.target-d}W under your target.`+(p?` Power supply: ${p.rating}W.`:'');
@@ -780,7 +783,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.vis){const c=t.dataset.vis;S.hide=S.hide.includes(c)?S.hide.filter(x=>x!==c):S.hide.concat(c);render()}
   else if(t.dataset.use){S.use=S.use===t.dataset.use?null:t.dataset.use;render()}
   else if(t.dataset.preset){const U=USES.find(u=>u.id===S.use);if(!U)return;const B=autoBuild(U.id);if(!B){toast('We couldn\'t put a full build together from current stock. Pick parts one by one, or ask us.');return}prevSel=Object.assign({},S.sel);S.sel=B;S.ramQ=1;
-    if(drawW()>S.target)S.target=Math.min(1000,Math.ceil(drawW()/25)*25);render();Object.keys(S.sel).forEach(flyIn);const bt=buildCost();
+    if(drawW()>S.target)S.target=Math.min(2000,Math.ceil(drawW()/25)*25);render();Object.keys(S.sel).forEach(flyIn);const bt=buildCost();
     toast(`Your ${U.short} build is ready!${bt>S.budget?` It's the lowest-cost build we can put together for this from current stock, ${tk(bt-S.budget)} over your budget.`:''} Change any part you like. <button data-undo="1" style="min-height:36px;margin-left:8px;background:transparent;color:#fff;border-color:#5a5e60">Undo</button>`,6000)}
   else if(t.dataset.hint){openHint=openHint===t.dataset.hint?null:t.dataset.hint;render()}
   else if(t.dataset.hx){S.hdis=(S.hdis||[]).concat(t.dataset.hx);if(openHint===t.dataset.hx)openHint=null;render()}
@@ -795,14 +798,14 @@ document.addEventListener('click',e=>{
     S.builds.splice(i,1);saveBuilds();wishDraw();toast(`${esc(b.name)} removed.`)}
   else if(t.dataset.bload){const b=S.builds[+t.dataset.bload];prevSel=Object.assign({},S.sel);S.sel=Object.assign({},b.sel);S.ramQ=b.ramQ||1;$('wdlg').classList.remove('on');render();Object.keys(S.sel).forEach(flyIn);
     toast(`${esc(b.name)} is back on screen. <button data-undo="1" style="min-height:36px;margin-left:8px;background:transparent;color:#fff;border-color:#5a5e60">Undo</button>`,6000)}
-  else if(t.dataset.braise){S.budget=Math.min(500000,Math.ceil(buildCost()/5000)*5000);$('toast').classList.remove('on');render()}
+  else if(t.dataset.braise){S.budget=Math.min(2000000,Math.ceil(buildCost()/5000)*5000);$('toast').classList.remove('on');render()}
   else if(t.dataset.undo){if(prevSel){S.sel=prevSel;prevSel=null;render()}$('toast').classList.remove('on')}
 });
 $('pickclose').onclick=closePick;
 $('picker').addEventListener('click',e=>{if(e.target.id==='picker')closePick()});
 addEventListener('keydown',e=>{if(e.key==='Escape'){if($('picker').classList.contains('on'))closePick();$('pwrdlg').classList.remove('on');$('missdlg').classList.remove('on');$('wdlg').classList.remove('on');$('cartdlg').classList.remove('on')}});
 $('pwrkeep').onclick=()=>$('pwrdlg').classList.remove('on');
-$('pwrraise').onclick=()=>{S.target=Math.min(1000,Math.ceil(drawW()/25)*25);$('pwrdlg').classList.remove('on');render()};
+$('pwrraise').onclick=()=>{S.target=Math.min(2000,Math.ceil(drawW()/25)*25);$('pwrdlg').classList.remove('on');render()};
 $('pwrundo').onclick=()=>{if(undoState){if(undoState.prev)S.sel[undoState.cat]=undoState.prev;else delete S.sel[undoState.cat]}$('pwrdlg').classList.remove('on');render()};
 $('rows').addEventListener('input',e=>{if(e.target.classList.contains('rsearch'))runRow(e.target)});
 $('rows').addEventListener('keydown',e=>{if(e.target.classList.contains('rsearch')&&e.key==='Escape'){e.target.value='';runRow(e.target)}});
@@ -1227,11 +1230,23 @@ function boot(d){
  addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==parent||!e.data||typeof e.data!=='object')return;
   const v=e.data.pcbView;if(!v||!(v.h>0)||!(v.top>=0))return;view=v;root.classList.add('emb');
   const H=root.clientHeight;root.style.setProperty('--vt',Math.min(v.top,H)+'px');root.style.setProperty('--vb',Math.max(0,H-v.top-v.h)+'px');if(v.vp>0&&Math.abs(v.vp-vpSet)>150){vpSet=v.vp;root.style.setProperty('--vh',(v.vp/100)+'px')}placeSide()});
- let tr=0;function placeSide(){const side=document.querySelector('.side');if(!side||!view)return;
-  if(getComputedStyle(side).position==='static'){side.style.transform='';tr=0;return}
-  const main=side.parentElement,base=side.getBoundingClientRect().top+scrollY-tr,max=main.getBoundingClientRect().bottom+scrollY-base-side.offsetHeight;
-  tr=Math.max(0,Math.min(view.top+12-base,max));side.style.transform=tr?`translateY(${tr}px)`:''}
+ function placeSide(){window.__pcbView=view;window.__pcbPlace&&window.__pcbPlace()}
  new ResizeObserver(()=>{send();placeSide()}).observe(document.body);addEventListener('load',send);send();
+})();
+// Right column (3D view + checks) and left column (parts) scroll independently: the right one moves with the page
+// only until its last card is on screen, then stays put while the parts list carries on; scrolling back up brings
+// its top back into view. Works inside the store page (visible slice reported by the page) and on its own.
+(function(){
+ let tr=0;const root=document.documentElement;root.classList.add('jsside');
+ function place(){const side=document.querySelector('.side');if(!side)return;
+  if(matchMedia('(max-width:640px)').matches){if(tr){tr=0;side.style.transform=''}return}
+  const v=window.__pcbView||{top:scrollY,h:innerHeight},main=side.parentElement,H=side.offsetHeight;
+  const base=side.getBoundingClientRect().top+scrollY-tr,max=Math.max(0,main.getBoundingClientRect().bottom+scrollY-base-H);
+  const hi=v.top+12-base,lo=v.top+v.h-12-H-base;
+  let t=H<=v.h-24?hi:Math.min(Math.max(tr,lo),hi);t=Math.round(Math.max(0,Math.min(t,max)));
+  if(t!==tr){tr=t;side.style.transform=tr?`translateY(${tr}px)`:''}}
+ window.__pcbPlace=place;addEventListener('scroll',place,{passive:true});addEventListener('resize',place);
+ new ResizeObserver(place).observe(document.body);
 })();
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??null);
