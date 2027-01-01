@@ -160,6 +160,11 @@ class ControllerExtensionPcbuilderBuilds extends Controller {
 					$allowed[] = strtolower($host);
 				}
 			}
+			// The host this request was sent to also counts (e.g. www.aknet.com.bd and aknet.com.bd).
+			$req_host = strtolower(preg_replace('/:\d+$/', '', (string)($this->request->server['HTTP_HOST'] ?? '')));
+			if ($req_host !== '') {
+				$allowed[] = $req_host;
+			}
 			$oh = strtolower((string)parse_url($origin, PHP_URL_HOST));
 			if ($oh === '' || !in_array($oh, $allowed, true)) {
 				$this->respond(403, array('error' => 'Not allowed.'));

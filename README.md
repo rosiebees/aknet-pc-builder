@@ -101,3 +101,14 @@ CREATE TABLE IF NOT EXISTS `oc_pcb_build` (
 
 `catalog/controller/extension/pcbuilder/button.php` plus one event row:
 `INSERT INTO oc_event (code,`trigger`,action,status,sort_order) VALUES ('pcbuilder_button','catalog/view/common/footer/after','extension/pcbuilder/button',1,0);`
+
+## Live deployment (2027-01-01)
+
+Deployed to aknet.com.bd (public_html), copied server-side from the tested staging copy:
+- catalog/controller/extension/pcbuilder/ (feed.php, page.php, button.php, builds.php)
+- catalog/view/theme/default/template/extension/pcbuilder/page.twig
+- catalog/view/javascript/pcbuilder/ (index.html, .htaccess)
+- DB: table `oc_pcb_build` created; `oc_event` row id 46 (`pcbuilder_button`).
+
+Undo: `DELETE FROM oc_event WHERE code='pcbuilder_button';` removes the button at once; then delete the three
+pcbuilder folders and `DROP TABLE oc_pcb_build;` (only holds saved builds). No existing file or row was changed.
