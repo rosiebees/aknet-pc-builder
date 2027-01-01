@@ -1,3 +1,6 @@
+
+By samiha binte zaman
+
 # AKNET PC builder (prototype)
 
 A live PC builder for [aknet.com.bd](https://aknet.com.bd). Shoppers pick parts and the builder checks they fit together while a 3D model of the PC assembles.
