@@ -129,6 +129,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 #tlog{font-size:14px;max-height:4.6em;overflow:auto;margin:0;padding:0;list-style:none}
 #tlog li.bad{color:#ff8a78}#tlog li.acc{color:#ffb08a}
 .rgbkey{position:absolute;right:12px;bottom:10px;font-size:13px;font-weight:600;color:#ff9be9;background:rgba(11,36,64,.8);padding:4px 10px;border-radius:12px;pointer-events:none}
+.ktag{display:inline-block;font-size:11px;font-weight:700;color:#1376c8;background:#e8f3fc;border:1px solid #b9dcf5;border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
 .rgbtag{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(90deg,#e8366f,#f59e0b,#16a34a,#1591dc,#7c3aed);border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:2px}
 .vis{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px}
 .vis button{min-height:36px;padding:0 12px;border-radius:18px;font-size:13px;background:#fff}
@@ -338,8 +339,22 @@ const P=[];
 function addRows(cat,pre,f){const rows=DATA[cat];const pr=rows.filter(r=>r[3]===0&&r[2]>0).map(r=>r[2]).sort((a,b)=>a-b),q=x=>pr[Math.floor(x*(pr.length-1))]||0;
  rows.forEach(r=>{const [pid,name,price,st]=r;P.push(Object.assign({id:pre+pid,pid,cat,name,price,st:price>0?st:2,tier:price<=q(.25)?1:price<=q(.6)?2:price<=q(.85)?3:4},f(r)))})}
 const KINDN={low:'Low-profile air cooler',tower:'Single-tower air cooler',dual:'Dual-tower air cooler'};
+const ktag=p=>p.cat==='cooler'&&p.kind?`<span class="ktag">${{low:'Low profile',tower:'Single tower',dual:'Dual tower',aio:'AIO'+(p.rad?' '+p.rad+'mm':'')}[p.kind]}</span>`:'';
+// Cooler size vs CPU power, when the maker publishes no heat rating. Follows MSI's cooler guide
+// (msi.com/blog/how-to-choose-a-cpu-cooler): mainstream -> single tower or 240mm AIO; higher-power -> dual tower
+// or 240-360mm AIO; flagship -> high-end dual tower or 360mm AIO.
+const coolTier=k=>k.kind==='low'?0:k.kind==='tower'?1:k.kind==='dual'?2:k.kind==='aio'?(!k.rad?2:k.rad<=120?1:k.rad>=360?3:2):1;
+const cpuTier=w=>!w?0:w<=65?0:w<=105?1:w<=170?2:3;
+const TIERREC=['any cooler','single-tower air cooler or a 240mm liquid cooler','dual-tower air cooler or a 240–360mm liquid cooler','360mm liquid cooler or a high-end dual-tower air cooler'];
+function coolFit(cpu,k){if(!cpu||!k||!cpu.w||k.cap)return null;const need=cpuTier(cpu.w),have=coolTier(k);
+ return {need,have,ok:have>=need||(need===3&&k.kind==='dual'),soft:need===3&&k.kind==='dual'}}
 addRows('cpu','c',([,,,,sock,cores,w,ig,perf,boost])=>({sock,cores,w:w||null,igpu:ig,perf,boost:boost||0,spec:[cores?cores+' cores':'',sock,boost?'up to '+boost+' GHz':'',ig?'built-in graphics':'needs a graphics card'].filter(Boolean).join(' · ')}));
 addRows('cooler','k',([,,,,kind,rad,cap,socks,rgb])=>({kind,rad,cap:cap||null,socks,rgb,w:kind==='aio'?8:4,spec:[kind==='aio'?(rad?rad+'mm ':'')+'liquid cooler (AIO)':KINDN[kind],cap?'rated for '+cap+'W':'heat rating not published',socks.length?'fits '+socks.filter(s=>!/^LGA115[05]$/.test(s)).slice(0,5).join(', '):''].filter(Boolean).join(' · ')}));
+// Radiator size: most AIO names carry it ("CC 240", "360mm"); Corsair's use model numbers (H100i = 240mm, H150i = 360mm).
+{const CORS={55:120,60:120,100:240,105:240,115:280,150:360,170:420};
+ for(const p of P){if(p.cat!=='cooler'||p.kind!=='aio'||p.rad)continue;
+  const m=p.name.match(/(?:^|\D)(120|240|280|360|420)(?:\s?mm)?(?:\D|$)/i),c=p.name.match(/\bH(55|60|100|105|115|150|170)i?\b/);
+  const r=m?+m[1]:c?CORS[c[1]]:0;if(r){p.rad=r;p.spec=p.spec.replace('liquid cooler (AIO)',r+'mm liquid cooler (AIO)')}}}
 addRows('board','b',([,,,,sock,ram,ff,dimms,rgb])=>({sock,ram,ff,dimms,rgb,w:ff==='EATX'?45:ff==='ATX'?35:25,spec:`${sock} · ${ram||'memory type not listed'} · ${dimms} memory slots`}));
 addRows('ram','r',([,,,,ram,gb,sticks,mts,rgb])=>({ram,gb,sticks,mts,rgb,spec:[`${gb}GB ${ram}`,mts?mts+' MHz':'',sticks>1?`${sticks} sticks · dual-channel`:'single stick'].filter(Boolean).join(' · ')}));
 const GBN=g=>g>=1000?(g/1000)+'TB':g+'GB';
@@ -420,6 +435,9 @@ function issues(){
   if(b&&c&&!c.fits.includes(b.ff))o.push(['bad',`${aN(FF[b.ff])} ${FF[b.ff]} motherboard doesn't fit the ${c.name}, which takes ${c.fits.map(f=>FF[f]).join(', ')}.`]);
   if(g&&c&&!c.maxGpu)o.push(['acc',`The maker doesn't publish a graphics card length limit for the ${c.name}. Ask us to check that your${g.mm?' '+g.mm+' mm':''} card fits.`]);
   else if(g&&c&&!g.mm)o.push(['acc',`The length of the ${g.name} isn't published. Ask us to check it fits the ${c.name} (up to ${c.maxGpu} mm).`]);
+  if(k&&c){const rad=k.kind==='aio'&&k.rad;
+    if(rad&&((c.type==='itx'&&rad>240)||(c.type==='matx'&&rad>=420)||(c.type==='mid'&&rad>=420)))o.push(['acc',`A ${rad}mm radiator is large for ${aN(TYPEN[c.type]).toLowerCase()} ${TYPEN[c.type].replace(/^(Mid|Full)/,m=>m.toLowerCase())}. Check the ${c.name} supports it before buying, or ask us.`]);
+    if(k.kind==='dual'&&c.type==='itx')o.push(['acc',`Dual-tower coolers are tall and wide. Check the ${c.name} has room for the ${k.name}, or ask us.`])}
   if(r&&b&&ramN()>b.dimms)o.push(['bad',`Your RAM is ${ramN()} sticks, but the motherboard only has ${b.dimms} memory slots.`]);
   if(cpu&&k&&k.socks&&k.socks.length&&!k.socks.includes(cpu.sock))o.push(['bad',`The ${k.name} doesn't list support for the ${cpu.sock} socket your CPU uses.`]);
   if(g&&c&&c.maxGpu&&g.mm&&g.mm>c.maxGpu)o.push(['bad',`The ${g.name} is ${g.mm} mm long, but the ${c.name} fits graphics cards up to ${c.maxGpu} mm.`]);
@@ -488,6 +506,7 @@ const UPG_CATS=['cpu','gpu','ram','storage','psu','cooler','case'];
 const CERT_RANK={Bronze:1,Silver:2,Gold:3,Platinum:4,Titanium:5};
 const SKIND={hdd:1,sata:2,nvme:3},SKNAME={hdd:'hard drive',sata:'SATA SSD',nvme:'NVMe SSD'};
 const gbTxt=g=>g>=1000?(g/1000)+'TB':g+'GB';
+const radLen=k=>Math.min(({120:14,240:27,280:31,360:39,420:45})[k.rad]||27,K.D-6),radFans=k=>k.rad===120?1:k.rad>=360?3:2;
 const coolRank=k=>k.kind==='aio'?((k.rad||0)>=360?4:(k.rad||0)>=240?3:1):k.kind==='dual'?2:k.kind==='tower'?1:0;
 const gpuChip=n=>{const m=String(n).toUpperCase().replace(/\s+/g,' ').match(/\b(RTX|GTX|GT|RX|ARC [AB])\s?(\d{3,4})\s?(TI SUPER|TI|SUPER|XTX|XT|GRE)?\b/);return m?m.slice(1).filter(Boolean).join(' '):''};
 const coolName=k=>k.kind==='aio'?`${k.rad?k.rad+'mm ':''}liquid cooler`:k.kind==='dual'?'dual-tower air cooler':k.kind==='tower'?'tower air cooler':'low-profile cooler';
@@ -531,6 +550,7 @@ function ramChannels(){const r=get('ram');if(!r)return 0;if(ramN()===1)return 1;
 const ramBW=(p,ch)=>Math.round(p.mts*8*ch/100)/10;
 const gpuBW=p=>Math.round(p.gbps*p.bus/8);
 function metricHTML(c,p){
+  if(c==='cooler'){const f=coolFit(get('cpu'),p);if(f&&!f.ok)return `<div class="metric warn">Small for a ${get('cpu').w}W CPU. A ${TIERREC[f.need]} is the usual pick.</div>`;return ''}
   if(c==='gpu'&&p.gbps)return `<div class="metric">Memory bandwidth: ${p.gbps} Gbps × ${p.bus}-bit ÷ 8 = <b>${gpuBW(p)} GB/s</b> (rated maximum)</div>`;
   if(c==='ram'&&p.mts){const ch=ramChannels();
     let t=`<div class="metric">Bandwidth: ${p.mts} MT/s × 8 bytes × ${ch} channel${ch>1?'s':''} = <b>${ramBW(p,ch)} GB/s</b> (rated maximum)</div>`;
@@ -545,7 +565,7 @@ function rowHTML(c){
   let mid,right;
   if(p){
     const w=c.id==='psu'?`${p.rating}W output`:(p.w?`${p.w}W`:c.id==='ram'?`${ramN(p)*3}W`:'');
-    mid=`<div><div class="cat">${c.name}${c.req?'<span class="req">Required</span>':''}</div><div class="pname">${p.name}${p.rgb?'<span class="rgbtag">RGB</span>':''}</div><div class="pspec">${p.spec}${w?` · <span class="pwr">${w}</span>`:''}</div>${metricHTML(c.id,p)}</div>`;
+    mid=`<div><div class="cat">${c.name}${c.req?'<span class="req">Required</span>':''}</div><div class="pname">${p.name}${ktag(p)}${p.rgb?'<span class="rgbtag">RGB</span>':''}</div><div class="pspec">${p.spec}${w?` · <span class="pwr">${w}</span>`:''}</div>${metricHTML(c.id,p)}</div>`;
     if(c.id==='ram'){const o=ramOpts(p),q=ramQ();if(o.length>1)mid=mid.replace(/<\/div>$/,`<div class="ramq" role="group" aria-label="How many"><span>How many:</span>${o.map(n=>`<button data-ramq="${n}" aria-pressed="${n===q}">${p.sticks===1?`${n} stick${n>1?'s':''}`:`${n} kit${n>1?'s':''} (${n*p.sticks} sticks)`} · ${p.gb*n}GB</button>`).join('')}</div></div>`)}
     right=`<div class="pr"><strong>${tk(linePrice(c.id,p.id))}</strong>${c.id==='ram'&&ramQ()>1?`<div class="each">${ramQ()} × ${tk(p.price)}</div>`:''}<div class="acts"><button data-pick="${c.id}" aria-label="Change ${c.name}">Change</button><button data-del="${c.id}" aria-label="Remove ${c.name}">Remove</button></div></div>`;
   }else{
@@ -639,9 +659,9 @@ function wishDraw(){const L=S.wish.map(id=>byId[id]);
  const n=L.length+S.builds.length;
  $('wsub').textContent=n?'Builds and parts you saved for later. Out-of-stock parts stay here until you can order them.':'Nothing saved yet. Press "Save build" to keep your whole build, or "Wishlist" next to any part.';
  const other=S.wishOther?`<p class="sample" style="margin:6px 0 0">Your AKNET wishlist also has ${S.wishOther} other item${S.wishOther>1?'s':''} that aren't PC parts.${S.acct?' <a href="/index.php?route=account/wishlist" target="_top">See your full wishlist</a>':''}</p>`:'';
- $('wlist').innerHTML=(S.builds.length?'<div class="wsec">Your builds</div>'+B:'')+(L.length?'<div class="wsec">Parts</div>':'')+L.map(p=>{const why=fitsReason(p),inb=S.sel[p.cat]===p.id;return `<div class="witem"><div><div class="pname">${p.name}</div><div class="pspec">${CATS.find(c=>c.id===p.cat).name} · <b>${p.price?tk(p.price):'Price on request'}</b>${p.st?` · ${ST_LABEL[p.st]}`:' · In stock'}${p.pid?` · <a class="slink" href="${STORE_URL(p.pid)}" target="_blank" rel="noopener">View in store</a>`:''}</div>${why&&!p.st&&!inb?`<div class="why">${why}</div>`:''}</div><div class="bset">${inb?'<span class="intag">In your build</span>':!p.st&&!why?`<button class="pri" data-wadd="${p.id}">Add to build</button>`:''}<button data-wdel="${p.id}">Remove</button></div></div>`}).join('')+other}
+ $('wlist').innerHTML=(S.builds.length?'<div class="wsec">Your builds</div>'+B:'')+(L.length?'<div class="wsec">Parts</div>':'')+L.map(p=>{const why=fitsReason(p),inb=S.sel[p.cat]===p.id;return `<div class="witem"><div><div class="pname">${p.name}${ktag(p)}</div><div class="pspec">${CATS.find(c=>c.id===p.cat).name} · <b>${p.price?tk(p.price):'Price on request'}</b>${p.st?` · ${ST_LABEL[p.st]}`:' · In stock'}${p.pid?` · <a class="slink" href="${STORE_URL(p.pid)}" target="_blank" rel="noopener">View in store</a>`:''}</div>${why&&!p.st&&!inb?`<div class="why">${why}</div>`:''}</div><div class="bset">${inb?'<span class="intag">In your build</span>':!p.st&&!why?`<button class="pri" data-wadd="${p.id}">Add to build</button>`:''}<button data-wdel="${p.id}">Remove</button></div></div>`}).join('')+other}
 function resHTML(list,showCat){return list.map(p=>{const c=CATS.find(x=>x.id===p.cat),cur=get(p.cat),why=fitsReason(p),inb=cur&&cur.id===p.id;
- return `<div class="sres${p.st&&!inb?' oos':''}"><div>${showCat?`<span class="stag">${c.name}</span>`:''}<div class="pname">${p.name}</div><div class="pspec">${p.spec} · <b>${p.price?tk(p.price):'Price on request'}</b>${p.pid?` · <a class="slink" href="${STORE_URL(p.pid)}" target="_blank" rel="noopener">View in store</a>`:''}</div>${p.st&&!inb?`<div class="oosn">${ST_NOTE[p.st]} Save it to your wishlist?</div>`:''}${why&&!inb?`<div class="why">${why}</div>`:''}</div><div class="bset">${inb?'<button disabled>In your build</button>':p.st?wishBtn(p,1):why?'<button disabled>Won\'t fit</button>':`<button class="pri" data-swap="${p.cat}:${p.id}">${cur?'Swap in':'Add'}</button>`}${p.st&&!inb?'':wishBtn(p)}</div></div>`}).join('')}
+ return `<div class="sres${p.st&&!inb?' oos':''}"><div>${showCat?`<span class="stag">${c.name}</span>`:''}<div class="pname">${p.name}${ktag(p)}${p.rgb?'<span class="rgbtag">RGB</span>':''}</div><div class="pspec">${p.spec} · <b>${p.price?tk(p.price):'Price on request'}</b>${p.pid?` · <a class="slink" href="${STORE_URL(p.pid)}" target="_blank" rel="noopener">View in store</a>`:''}</div>${p.st&&!inb?`<div class="oosn">${ST_NOTE[p.st]} Save it to your wishlist?</div>`:''}${why&&!inb?`<div class="why">${why}</div>`:''}</div><div class="bset">${inb?'<button disabled>In your build</button>':p.st?wishBtn(p,1):why?'<button disabled>Won\'t fit</button>':`<button class="pri" data-swap="${p.cat}:${p.id}">${cur?'Swap in':'Add'}</button>`}${p.st&&!inb?'':wishBtn(p)}</div></div>`}).join('')}
 function runRow(inp){const box=inp.nextElementSibling,q=inp.value.trim();if(!q){box.classList.remove('on');box.innerHTML='';return}
  const r=fuzzy(q,inp.dataset.cat).slice(0,40).map((p,i)=>[p,i+(fitsReason(p)?8:0)+(p.st?16:0)]).sort((a,b)=>a[1]-b[1]).map(x=>x[0]).slice(0,8);box.innerHTML=r.length?resHTML(r,false):`<div class="snote">No match. Try another word, or press Choose to see them all.</div>`;box.classList.add('on')}
 const NEED={daily:{cores:2,ram:8},office:{cores:4,ram:16},research:{cores:8,ram:32,nvme:1,vram:12},gaming:{cores:6,ram:16,dual:1,nvme:1,vram:8},content:{cores:8,ram:32,nvme:1,vram:8,cam:1080},graphics:{cores:6,ram:32,nvme:1,vram:8}};
@@ -718,7 +738,7 @@ function openPick(cat){
     const miss=ck.filter(x=>!x.ok(p)).map(x=>x.label);
     const use=fits(p)?`<span class="fit">Good for ${U.short}</span>`:'';
     const below=ck.length&&miss.length?`<div class="pspec">Below what ${U.short} usually needs: ${miss.join(', ')}</div>`:'';
-    return `<div class="opt${p.id===cur?' cur':''}${why&&!p.st?' no':''}${p.st&&p.id!==cur?' oos':''}"><div><div class="pname">${p.name}${p.rgb?'<span class="rgbtag">RGB</span>':''}${use}</div><div class="pspec">${p.spec}${w}${p.pid?` · <a class="slink" href="${STORE_URL(p.pid)}" target="_blank" rel="noopener">View in store</a>`:''}</div>${p.st&&p.id!==cur?`<div class="oosn">${ST_NOTE[p.st]} Save it to your wishlist?</div>`:''}${below}${p.price>left&&p.id!==cur&&!p.st?`<div class="pspec" style="color:var(--warn)">Goes ${tk(p.price-left)} over your budget</div>`:''}${why?`<div class="why">${why}</div>`:''}</div><div class="pr"><strong>${p.price?tk(p.price):'Price on request'}</strong><span class="bset">${p.st&&p.id!==cur?wishBtn(p,1):`<button ${why&&p.id!==cur?'disabled':''} class="${p.id===cur?'':'pri'}" data-choose="${p.id}">${p.id===cur?'Selected':why?"Won't fit":'Add'}</button>${wishBtn(p)}`}</span></div></div>`}).join('')||'<div class="pspec" style="padding:14px 4px">Nothing matches. Try another word, or untick the filters.</div>';if(L.length>lim)$('opts').insertAdjacentHTML('beforeend',`<button id="pmore" style="margin:10px auto;display:block">Show more (${L.length-lim} left)</button>`);};
+    return `<div class="opt${p.id===cur?' cur':''}${why&&!p.st?' no':''}${p.st&&p.id!==cur?' oos':''}"><div><div class="pname">${p.name}${ktag(p)}${p.rgb?'<span class="rgbtag">RGB</span>':''}${use}</div><div class="pspec">${p.spec}${w}${p.pid?` · <a class="slink" href="${STORE_URL(p.pid)}" target="_blank" rel="noopener">View in store</a>`:''}</div>${p.st&&p.id!==cur?`<div class="oosn">${ST_NOTE[p.st]} Save it to your wishlist?</div>`:''}${below}${p.price>left&&p.id!==cur&&!p.st?`<div class="pspec" style="color:var(--warn)">Goes ${tk(p.price-left)} over your budget</div>`:''}${why?`<div class="why">${why}</div>`:''}</div><div class="pr"><strong>${p.price?tk(p.price):'Price on request'}</strong><span class="bset">${p.st&&p.id!==cur?wishBtn(p,1):`<button ${why&&p.id!==cur?'disabled':''} class="${p.id===cur?'':'pri'}" data-choose="${p.id}">${p.id===cur?'Selected':why?"Won't fit":'Add'}</button>${wishBtn(p)}`}</span></div></div>`}).join('')||'<div class="pspec" style="padding:14px 4px">Nothing matches. Try another word, or untick the filters.</div>';if(L.length>lim)$('opts').insertAdjacentHTML('beforeend',`<button id="pmore" style="margin:10px auto;display:block">Show more (${L.length-lim} left)</button>`);};
   $('pfilt').style.display=list.length>8?'':'none';$('pq').value='';$('pq').oninput=()=>{lim=150;draw()};$('pfit').onchange=draw;$('pstock').onchange=draw;$('opts').onclick=e=>{if(e.target.id==='pmore'){lim+=150;draw()}};draw();
   $('picker').classList.add('on');
   const b=$('opts').querySelector('button:not([disabled])');(b||$('pickclose')).focus();
@@ -846,7 +866,12 @@ function coolCheck(){
   const cpu=get('cpu'),k=get('cooler'),bars=$('coolbars'),v=$('coolverdict');
   if(!cpu){bars.innerHTML='';v.className='verdict';v.textContent='Choose a CPU to see how much cooling it needs.';return}
   if(!cpu.w){bars.innerHTML='';v.className='verdict';v.textContent=`The store doesn't list a power figure for the ${cpu.name}, so we can't check the cooling. Ask us if unsure.`;return}
-  if(k&&!k.cap){bars.innerHTML=`<div class="cbar"><span>CPU heat output</span><b><i style="width:100%"></i></b><strong>${cpu.w}W</strong></div><div class="cbar cap"><span>Cooler can handle</span><b><i style="width:0"></i></b><strong>Not published</strong></div>`;v.className='verdict';v.textContent=`The maker doesn't publish a heat rating for the ${k.name}, so we can't compare it with the CPU's ${cpu.w}W. ${cpu.w>125?'For a hot CPU like this, a dual-tower or liquid cooler is the safer pick. ':''}Ask us if unsure.`;return}
+  if(k&&!k.cap){bars.innerHTML=`<div class="cbar"><span>CPU heat output</span><b><i style="width:100%"></i></b><strong>${cpu.w}W</strong></div><div class="cbar cap"><span>Cooler can handle</span><b><i style="width:0"></i></b><strong>Not published</strong></div>`;
+    const f=coolFit(cpu,k),nm=coolName(k);
+    if(f.ok&&!f.soft){v.className='verdict';v.textContent=`No heat rating is published for this cooler, but a ${nm} is a usual choice for a ${cpu.w}W CPU${f.have>f.need?', with room to spare':''}.`}
+    else if(f.soft){v.className='verdict warn';v.textContent=`No heat rating is published. A ${cpu.w}W CPU is at the top end: a high-end dual-tower cooler can handle it, but a 360mm liquid cooler is the safer pick. Ask us if unsure.`}
+    else{v.className='verdict warn';v.textContent=`No heat rating is published, and a ${nm} is on the small side for a ${cpu.w}W CPU. A ${TIERREC[f.need]} is the usual pick; this one may run hot or loud under long, heavy loads.`}
+    return}
   const heat=cpu.w,cap=k?k.cap:0,max=Math.max(heat,cap,100);
   bars.innerHTML=`<div class="cbar"><span>CPU heat output</span><b><i style="width:${heat/max*100}%"></i></b><strong>${heat}W</strong></div>`+
     `<div class="cbar cap"><span>Cooler can handle</span><b><i style="width:${cap/max*100}%"></i></b><strong>${k?cap+'W':'None'}</strong></div>`;
@@ -951,7 +976,7 @@ const B={
   if(p.kind==='low'){box(4,8,8,al,6.4,13,-11,g);fan(4.2,g,3.6,13,-11,'x',undefined,p.rgb)}
   else if(p.kind==='tower'){box(1.2,4,4,al,8,13,-11,g);box(11,13,5,al,2.8,13,-11,g);fan(6,g,2.8,13,-7.3,'z',undefined,p.rgb)}
   else if(p.kind==='dual'){box(1.2,4,4,al,8,13,-11,g);box(11,14,4.5,al,2.8,13,-13.5,g);box(11,14,4.5,al,2.8,13,-7.5,g);fan(6.2,g,2.8,13,-10.5,'z',undefined,p.rgb);fan(6.2,g,2.8,13,-4.6,'z',undefined,p.rgb)}
-  else{box(2.6,6,6,bk,7.4,13,-11,g);if(p.rgb)glow(.2,4.5,4.5,g,6,13,-11);const it=new THREE.Group();box(12,2.6,27,bk,0,0,0,it);fan(5.6,it,0,-2,-6.5,'y',undefined,p.rgb);fan(5.6,it,0,-2,6.5,'y',undefined,p.rgb);it.userData.item={kind:'rad',idx:0};g.add(it)}
+  else{box(2.6,6,6,bk,7.4,13,-11,g);if(p.rgb)glow(.2,4.5,4.5,g,6,13,-11);const it=new THREE.Group(),L=radLen(p),n=radFans(p),fs=p.rad===280||p.rad===420?6.2:5.6;box(12,2.6,L,bk,0,0,0,it);for(let i=0;i<n;i++)fan(fs,it,0,-2,(i-(n-1)/2)*(L-2)/n,'y',undefined,p.rgb);it.userData.item={kind:'rad',idx:0};g.add(it)}
   return g},
  ram(p){const g=new THREE.Group(),m=mat(p.ram==='DDR5'?0x2a2d33:0x3b2f2a,{metalness:.5});
   for(let i=0;i<Math.min(4,ramN(p));i++){const it=new THREE.Group();box(3.2,13.3,.5,m,0,0,0,it);if(p.rgb)glow(.4,13.3,.55,it,-1.6,0,0);else box(.4,13.3,.55,mat(0x5a5e60,{metalness:.6}),-1.6,0,0,it);it.userData.item={kind:'ram',idx:i};g.add(it)}return g},
@@ -985,7 +1010,7 @@ function slotDefs(kind,p){
   const bays=[{id:'bay1',label:'Drive bay 1',pos:[K.cx,K.floor+6.8,K.front-10]},{id:'bay2',label:'Drive bay 2',pos:[K.cx,K.floor+3.4,K.front-10]}];
   if(kind==='sata')return [{id:'shroud',label:'SSD mount on the shroud',pos:[K.cx-2,K.floor+9.8,K.front-11]}].concat(bays);
   if(kind==='hdd')return bays;
-  if(kind==='rad'){const o=[{id:'top',label:'Top radiator mount',pos:[K.cx,K.top-2.8,K.back+20]}];if(!front3&&K.H>=44)o.push({id:'front',label:'Front radiator mount',pos:[K.cx,K.top-20,K.front-3.4],rot:X90});return o}
+  if(kind==='rad'){const L=k?radLen(k):27,o=[{id:'top',label:'Top radiator mount',pos:[K.cx,K.top-2.8,K.back+3+L/2]}];if(!front3&&K.H>=L+17)o.push({id:'front',label:'Front radiator mount',pos:[K.cx,K.top-3-L/2,K.front-3.4],rot:X90});return o}
   if(kind==='fan'){const o=[];
     if(!(aio&&rad==='top'))[-12,1,14].filter(z=>z+5.6<=K.front-1).forEach((z,i)=>o.push({id:'T'+(i+1),label:'Top fan mount '+(i+1),pos:[K.cx,K.top-1.4,z]}));
     if(!rear1)o.push({id:'R',label:'Rear fan mount',pos:[K.cx,13,K.back+1.6],rot:X90});
