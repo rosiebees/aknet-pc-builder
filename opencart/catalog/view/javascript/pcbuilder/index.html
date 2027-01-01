@@ -171,6 +171,10 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 .cbar b i{display:block;height:100%;border-radius:6px;background:var(--ink);transition:width .5s}
 .cbar.cap b i{background:var(--acc)}
 .cbar strong{text-align:end;font-size:15px}
+.sbar{display:grid;grid-template-columns:9.5em minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:14px;margin:8px 0}
+.sbar b{height:12px;background:var(--line);border-radius:6px;overflow:hidden;display:block}.sbar b i{display:block;height:100%;border-radius:6px;background:var(--acc);transition:width .5s}
+.sbar.tight b i,.sbar.check b i{background:#e08a1e}.sbar.bad b i{background:var(--bad)}.sbar strong{font-size:14px;white-space:nowrap}
+.sbar small{grid-column:2/4;color:var(--mute);font-size:12px}
 .verdict{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--accsoft);color:var(--ink);font-size:15px}
 .verdict.bad{background:var(--badsoft);color:var(--bad)}
 .verdict.warn{background:#fff3e6;color:#8a4300}
@@ -178,6 +182,10 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:20px;
 .fit{display:inline-block;font-size:12px;background:var(--accsoft);color:var(--ink);border-radius:5px;padding:1px 7px;margin-left:6px;font-weight:600}
 </style>
   <div class="card cool" aria-live="polite">
+    <h2>Space check</h2>
+    <div id="spacebars"></div>
+    <p id="spaceverdict" class="verdict"></p>
+    <p class="mute" style="font-size:13px;margin:8px 0 14px">Room left = the case's limit − what your parts need. ≈ means the case maker doesn't publish that limit, so we use a typical value for its size.</p>
     <h2>Cooling check</h2>
     <div id="coolbars"></div>
     <p id="coolverdict" class="verdict"></p>
@@ -435,12 +443,12 @@ function issues(){
   if(b&&c&&!c.fits.includes(b.ff))o.push(['bad',`${aN(FF[b.ff])} ${FF[b.ff]} motherboard doesn't fit the ${c.name}, which takes ${c.fits.map(f=>FF[f]).join(', ')}.`]);
   if(g&&c&&!c.maxGpu)o.push(['acc',`The maker doesn't publish a graphics card length limit for the ${c.name}. Ask us to check that your${g.mm?' '+g.mm+' mm':''} card fits.`]);
   else if(g&&c&&!g.mm)o.push(['acc',`The length of the ${g.name} isn't published. Ask us to check it fits the ${c.name} (up to ${c.maxGpu} mm).`]);
-  if(k&&c){const rad=k.kind==='aio'&&k.rad;
-    if(rad&&((c.type==='itx'&&rad>240)||(c.type==='matx'&&rad>=420)||(c.type==='mid'&&rad>=420)))o.push(['acc',`A ${rad}mm radiator is large for ${aN(TYPEN[c.type]).toLowerCase()} ${TYPEN[c.type].replace(/^(Mid|Full)/,m=>m.toLowerCase())}. Check the ${c.name} supports it before buying, or ask us.`]);
-    if(k.kind==='dual'&&c.type==='itx')o.push(['acc',`Dual-tower coolers are tall and wide. Check the ${c.name} has room for the ${k.name}, or ask us.`])}
   if(r&&b&&ramN()>b.dimms)o.push(['bad',`Your RAM is ${ramN()} sticks, but the motherboard only has ${b.dimms} memory slots.`]);
   if(cpu&&k&&k.socks&&k.socks.length&&!k.socks.includes(cpu.sock))o.push(['bad',`The ${k.name} doesn't list support for the ${cpu.sock} socket your CPU uses.`]);
-  if(g&&c&&c.maxGpu&&g.mm&&g.mm>c.maxGpu)o.push(['bad',`The ${g.name} is ${g.mm} mm long, but the ${c.name} fits graphics cards up to ${c.maxGpu} mm.`]);
+  for(const x of spaceList()){if(x.id==='board')continue;
+    if(x.state==='bad')o.push(['bad',x.id==='gpu'&&radFront()?`The ${g.name} (${g.mm} mm) plus the front radiator (${FRONTRAD} mm) needs ${x.need} mm, but the ${c.name} fits ${x.limit} mm. Move the radiator to the top, or pick a shorter card.`:`The ${g.name} is ${g.mm} mm long, but the ${c.name} fits graphics cards up to ${x.limit} mm.`]);
+    else if(x.state==='check')o.push(['acc',`${x.label}: ${x.needTxt} needs about ${x.need} mm; typical ${TYPEN[c.type].toLowerCase()}s allow about ${x.limit} mm. Check the ${c.name} supports it, or ask us.`]);
+    else if(x.state==='tight')o.push(['acc',`${x.label}: fits the ${c.name} with only ${x.room} mm to spare.`])}
   if(cpu&&!cpu.igpu&&!g)o.push(['bad',`${cpu.name} has no built-in graphics, so you'll need a graphics card to get a picture.`]);
   if(p&&d>p.rating)o.push(['bad',`The build can draw about ${d}W, more than the ${p.rating}W power supply delivers.`]);
   else if(p&&d>p.rating*.8)o.push(['acc',`The power supply will run near its limit (${d}W of ${p.rating}W). It'll be louder and age faster.`]);
@@ -460,8 +468,8 @@ function fitsReason(p){
   if(p.cat==='board'){if(cpu&&p.sock!==cpu.sock)return `Wrong socket for your ${cpu.name}`;if(genClash(cpu,p))return `Doesn't run your ${cpu.gen} CPU`;if(r&&p.ram&&r.ram&&p.ram!==r.ram)return `Takes ${p.ram}, your RAM is ${r.ram}`;if(c&&!c.fits.includes(p.ff))return `${aN(FF[p.ff])} ${FF[p.ff]} board doesn't fit your ${c.name}`;if(r&&ramN()>p.dimms)return `Has ${p.dimms} memory slots, your RAM is ${ramN()} sticks`;}
   if(p.cat==='ram'&&b&&p.ram&&b.ram&&p.ram!==b.ram)return `Your motherboard takes ${b.ram}`;
   if(p.cat==='ram'&&b&&p.sticks>b.dimms)return `Your motherboard has ${b.dimms} memory slots`;
-  if(p.cat==='gpu'&&c&&c.maxGpu&&p.mm&&p.mm>c.maxGpu)return `${p.mm} mm is too long for your case (fits up to ${c.maxGpu} mm)`;
-  if(p.cat==='case'){if(b&&!p.fits.includes(b.ff))return `Your ${FF[b.ff]} motherboard won't fit`;if(g&&p.maxGpu&&g.mm&&g.mm>p.maxGpu)return `Your ${g.mm} mm graphics card is too long (fits up to ${p.maxGpu} mm)`;}
+  if(p.cat==='gpu'&&c&&c.maxGpu&&p.mm&&p.mm+(radFront()?FRONTRAD:0)>c.maxGpu)return radFront()?`${p.mm} mm + ${FRONTRAD} mm front radiator is too long for your case (fits up to ${c.maxGpu} mm)`:`${p.mm} mm is too long for your case (fits up to ${c.maxGpu} mm)`;
+  if(p.cat==='case'){if(b&&!p.fits.includes(b.ff))return `Your ${FF[b.ff]} motherboard won't fit`;if(g&&p.maxGpu&&g.mm&&g.mm+(radFront()?FRONTRAD:0)>p.maxGpu)return `Your ${g.mm} mm graphics card${radFront()?' plus front radiator':''} is too long (fits up to ${p.maxGpu} mm)`;}
   return '';
 }
 function scores(){
@@ -709,7 +717,7 @@ function render(){
   }else{
     $('suggest').innerHTML='<span class="mute">Tell us your aim and we\'ll get you started with a suggested build. You can change any part after.</span>';
   }
-  coolCheck();
+  coolCheck();spaceCheck();
   $('tipsOn').checked=S.tips;
   $('vis').innerHTML=Object.keys(S.sel).length?'<span class="mute">Show in 3D:</span>'+CATS.filter(c=>S.sel[c.id]&&!c.no3d).map(c=>`<button data-vis="${c.id}" aria-pressed="${!S.hide.includes(c.id)}">${c.name}</button>`).join(''):'';
   sync3d();
@@ -862,6 +870,32 @@ $('copy').onclick=async()=>{const txt=CATS.filter(c=>get(c.id)).map(c=>`${c.name
 
 function save(){try{const {wish,builds,acct,...rest}=S;localStorage.setItem('aknet-pcb',JSON.stringify(rest))}catch(_){}}
 
+// SPACE CHECK: one formula for every size limit in the case:  room left = case limit − what the parts need (mm).
+// Limits come from the case maker when published; otherwise the typical value for that case size (marked ≈):
+// graphics-card room = median of the published limits in the store's own cases of that size.
+// Parts that share a space add up (a front radiator takes ~55 mm of graphics-card room).
+const FFMM={ITX:170,mATX:244,ATX:305,EATX:330};
+const TYPROOM={gpu:{itx:336,matx:338,mid:400,full:440},cool:{itx:130,matx:160,mid:165,full:180},rad:{itx:240,matx:360,mid:360,full:420}};
+const COOLH={low:55,tower:155,dual:165},FRONTRAD=55;
+// Front mount counts only where the case has one free (not with 3 front fans, and tall enough), same as the 3D view.
+const radFront=()=>{const k=get('cooler');if(!(k&&k.kind==='aio'&&S.place&&S.place.rad==='front'))return false;setK();return slotDefs('rad',k).some(x=>x.id==='front')};
+function spaceList(sel=S.sel){
+  const c=byId[sel.case];if(!c)return [];const b=byId[sel.board],g=byId[sel.gpu],k=byId[sel.cooler],front=k&&k.kind==='aio'&&sel===S.sel&&radFront(),out=[];
+  const add=(id,label,need,limit,pub,needTxt)=>out.push({id,label,need,limit,pub,needTxt,room:limit-need,state:limit-need<0?(pub?'bad':'check'):(pub&&limit-need<15?'tight':'ok')});
+  if(b&&FFMM[b.ff])add('board','Motherboard',FFMM[b.ff],Math.max(0,...c.fits.map(f=>FFMM[f]||0)),true,`${FF[b.ff]} board`);
+  if(g&&g.mm)add('gpu','Graphics card length',g.mm+(front?FRONTRAD:0),c.maxGpu||TYPROOM.gpu[c.type],!!c.maxGpu,front?`${g.mm} mm card + ${FRONTRAD} mm front radiator`:`${g.mm} mm card`);
+  if(k&&COOLH[k.kind])add('cool','Cooler height',COOLH[k.kind],TYPROOM.cool[c.type],false,`≈${COOLH[k.kind]} mm ${coolName(k)}`);
+  if(k&&k.kind==='aio'&&k.rad)add('rad','Radiator',k.rad,TYPROOM.rad[c.type],false,`${k.rad} mm radiator`);
+  return out}
+function spaceCheck(){const el=$('spacebars'),v=$('spaceverdict');if(!el)return;const L=spaceList(),c=get('case');
+  if(!c){el.innerHTML='';v.className='verdict';v.textContent='Choose a case to see how much room your parts need.';return}
+  if(!L.length){el.innerHTML='';v.className='verdict';v.textContent='Add a motherboard, graphics card or cooler to check the space inside.';return}
+  el.innerHTML=L.map(x=>{const pct=Math.min(100,Math.round(x.need/Math.max(x.limit,1)*100));return `<div class="sbar ${x.state}"><span>${x.label}</span><b><i style="width:${pct}%"></i></b><strong>${x.need} / ${x.pub?'':'≈'}${x.limit} mm</strong><small>${x.needTxt} · ${x.room>=0?`${x.room} mm to spare`:`${-x.room} mm too big`}${x.pub?'':' (typical for this case size)'}</small></div>`}).join('');
+  const bad=L.filter(x=>x.state==='bad'),chk=L.filter(x=>x.state==='check'),tight=L.filter(x=>x.state==='tight');
+  if(bad.length){v.className='verdict bad';v.textContent=`Won't fit: ${bad.map(x=>x.label.toLowerCase()).join(', ')}. See the numbers above.`}
+  else if(chk.length){v.className='verdict warn';v.textContent=`May not fit: ${chk.map(x=>x.label.toLowerCase()).join(', ')}. The ${c.name} doesn't publish this limit, so this is based on typical cases of its size. Ask us to confirm.`}
+  else if(tight.length){v.className='verdict warn';v.textContent=`Fits, but tight: ${tight.map(x=>x.label.toLowerCase()).join(', ')} (under 15 mm to spare).`}
+  else{v.className='verdict';v.textContent='Everything fits, with room to spare.'}}
 function coolCheck(){
   const cpu=get('cpu'),k=get('cooler'),bars=$('coolbars'),v=$('coolverdict');
   if(!cpu){bars.innerHTML='';v.className='verdict';v.textContent='Choose a CPU to see how much cooling it needs.';return}
